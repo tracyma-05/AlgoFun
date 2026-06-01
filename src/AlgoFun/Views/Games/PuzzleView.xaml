@@ -1,0 +1,140 @@
+<UserControl x:Class="AlgoFun.Views.Games.PuzzleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:controls="clr-namespace:AlgoFun.Games.Puzzle.Controls"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             mc:Ignorable="d"
+             d:DesignHeight="800"
+             d:DesignWidth="900">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/AlgoFun;component/Games/Puzzle/Themes/Generic.xaml"/>
+    </UserControl.Resources>
+
+    <Grid Margin="5">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal" Margin="15,15,15,5" Grid.Row="0">
+            <GroupBox Header="Configuration" Margin="5">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Date:" VerticalAlignment="Center" FontSize="12" Margin="10,0"/>
+                    <DatePicker x:Name="datePicker"
+                                SelectedDate="{Binding SelectedDate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <Separator Margin="10,0">
+                        <Separator.LayoutTransform>
+                            <RotateTransform Angle="90"/>
+                        </Separator.LayoutTransform>
+                    </Separator>
+
+                    <TextBlock Text="Puzzle:" VerticalAlignment="Center" FontSize="12" Margin="10,0"/>
+                    <ComboBox Width="120"
+                              ItemsSource="{Binding PuzzleTypes}"
+                              SelectedItem="{Binding SelectPuzzleTypeItem, Mode=TwoWay}"/>
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Random Command" Margin="5">
+                <StackPanel Orientation="Horizontal">
+                    <Button Margin="10,0,0,0" Command="{Binding SearchRandomOneCommand}" Content="Random One"/>
+                    <Button Margin="10,0,0,0" Command="{Binding SearchRandomAllCommand}" Content="Random All"/>
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Schedule Command" Margin="5">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Schedule:" VerticalAlignment="Center" Margin="10,0"/>
+                    <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSchedule}"/>
+                    <Button Margin="10,0,0,0" Command="{Binding SearchScheduleOneCommand}" Content="Schedule One"/>
+                    <Button Margin="10,0,0,0" Command="{Binding SearchScheduleAllCommand}" Content="Schedule All"/>
+                    <Button Margin="10,0,0,0" Command="{Binding ClearAllCommand}" Content="Clear"/>
+                    <Button Margin="10,0,0,0" Command="{Binding UndoLastPlacementCommand}" Content="Revert"/>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+
+        <Grid Grid.Row="1" x:Name="grid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="3*"/>
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer Grid.Column="0"
+                          MaxHeight="{Binding ElementName=grid, Path=ActualHeight}"
+                          VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="desk"
+                              Margin="10"
+                              PreviewMouseLeftButtonDown="desk_PreviewMouseLeftButtonDown"
+                              PreviewMouseMove="desk_PreviewMouseMove"
+                              PreviewMouseWheel="desk_PreviewMouseWheel"
+                              ItemsSource="{Binding UpdateDesks}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="10" Cursor="Hand">
+                                <controls:PuzzlePanel Height="150"
+                                                      PuzzleItems="{Binding DeskItems}"
+                                                      Width="{Binding RelativeSource={RelativeSource Self}, Path=Height}"
+                                                      SelectedDate="{Binding ElementName=datePicker, Path=SelectedDate}"
+                                                      Rows="4"
+                                                      Columns="4"/>
+                                <Button Content="Rotate"
+                                        Command="{Binding DataContext.RotateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Index}"
+                                        Margin="10"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <controls:PuzzlePanel x:Name="mainBoard"
+                                      Grid.Row="0"
+                                      Height="500"
+                                      Width="{Binding RelativeSource={RelativeSource Self}, Path=Height}"
+                                      SelectedDate="{Binding ElementName=datePicker, Path=SelectedDate}"
+                                      PuzzleItems="{Binding PuzzleItems}"
+                                      PreviewOverlayItems="{Binding PreviewOverlayItems}"
+                                      IsPreviewValid="{Binding IsPlacementPreviewValid}"
+                                      AllowDrop="True"
+                                      DragOver="MainBoard_DragOver"
+                                      DragLeave="MainBoard_DragLeave"
+                                      Drop="MainBoard_Drop"
+                                      Rows="8"
+                                      Columns="8"
+                                      Margin="5"/>
+
+                <TextBlock Grid.Row="1"
+                           Margin="15,8,15,0"
+                           Text="{Binding StatusText}"
+                           TextWrapping="Wrap"
+                           Opacity="0.85"/>
+
+                <Grid Margin="5" Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Button Height="30" Width="100" Grid.Column="0" Content="Pre" Command="{Binding PreCommand}"/>
+                    <Button Height="30" Width="100" Grid.Column="1" Content="Next" Command="{Binding NextCommand}"/>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

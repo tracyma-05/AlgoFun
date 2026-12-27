@@ -115,10 +115,30 @@ web               React 界面（网页版）
 **验证情况（2026-12-27）**：用本地服务器走通了发布脚本上传 2.0.0、窗口里从 1.9.0 更新到 2.0.0、取消下载、下载中关窗。
 **没有验证**：真实的 Next Hub、GitHub 工作流、只读安装目录、win-arm64。
 
+### 网页版登录
+
+用 Next.SSO 的公开客户端 `algofun_web` 登录（授权码加 PKCE），代码在 `web/src/auth`。没有登录时只显示登录页，不载入算法。
+
+| 项目 | 值 |
+| --- | --- |
+| Scopes | `openid profile`，允许 offline access |
+| Redirect URI | `https://www.lemontree.asia/algofun/signin-callback`、`http://localhost:5176/signin-callback` |
+| Post logout redirect URI | `https://www.lemontree.asia/algofun/`、`http://localhost:5176/` |
+| CORS origin | `https://www.lemontree.asia`、`http://localhost:5176` |
+
+- 客户端定义在 Next.SSO 的 `identityserverdata.json`。它要先上线，再发布网页；`deploy/deploy.sh` 会先检查。
+- 任何 Next.SSO 账号都能登录，没有按角色或权限限制。
+- 登录状态存在浏览器里，令牌过期后在后台续期。断网时仍能打开；SSO 拒绝续期时退出。
+- **登录是在页面里检查的**：静态文件本身没有保护，知道文件地址的人仍能下载。源码本来就是公开的，所以没有为此加服务。
+- 本地开发默认也用线上的 SSO，可以用 `VITE_OIDC_AUTHORITY` 换掉。
+
+**验证情况（2026-12-27）**：用模拟的 SSO 在浏览器里走通了登录后回到原来的页面、续期、过期后断网打开、续期被拒绝、退出、伪造的回调。
+已上线，用真实账号登录正常。
+
 ### 发布网页版
 
-在本机构建和测试，再用 SSH 传到服务器安装，地址是 `https://www.lemontree.asia/algofun/`。它只有静态文件，没有服务、数据库和登录，
-任何人都能打开。算法在构建时编译成 WebAssembly，所以本机要有 Rust 和 Node.js，服务器不用。**2026-12-27 上线。**
+在本机构建和测试，再用 SSH 传到服务器安装，地址是 `https://www.lemontree.asia/algofun/`。它只有静态文件，没有服务和数据库，
+要用 Next.SSO 登录才能查看。算法在构建时编译成 WebAssembly，所以本机要有 Rust 和 Node.js，服务器不用。**2026-12-27 上线。**
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' deploy/deploy.sh <用户@服务器>

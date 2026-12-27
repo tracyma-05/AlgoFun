@@ -13,7 +13,7 @@
 **AlgoFun** draws algorithms and data structures at work, as a Windows desktop app and as a web page. Play, pause, go back or jump to any
 step; every step is explained in one sentence. The user interface is in Chinese.
 
-**Try it in the browser: <https://www.lemontree.asia/algofun/>**
+**In the browser: <https://www.lemontree.asia/algofun/>** (sign-in required)
 
 Version 2.0 is a rewrite in **Rust** with [GPUI](https://www.gpui.rs); its look comes from
 [Next.Theme](https://github.com/tracyma-05/Next.Theme). The web page is made with React and runs the same algorithms, compiled

@@ -5,6 +5,7 @@ import { useColorScheme } from '@mui/material/styles';
 import DarkModeRounded from '@mui/icons-material/DarkModeRounded';
 import LightModeRounded from '@mui/icons-material/LightModeRounded';
 import MenuRounded from '@mui/icons-material/MenuRounded';
+import { AccountMenu } from './components/AccountMenu.tsx';
 import { AppUpdate } from './components/AppUpdate.tsx';
 import { Empty, Loading } from './components/Feedback.tsx';
 import { Navigation } from './components/Navigation.tsx';
@@ -37,6 +38,7 @@ function Shell() {
           <Tooltip title={scheme}>
             <IconButton aria-label={scheme} onClick={() => setMode(dark ? 'light' : 'dark')}>{dark ? <LightModeRounded /> : <DarkModeRounded />}</IconButton>
           </Tooltip>
+          <AccountMenu />
         </Toolbar>
       </AppBar>
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>

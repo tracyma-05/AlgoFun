@@ -81,6 +81,10 @@ npm run build    # everything, into web/dist
 
 `web/dist` is a static site without a server part: every unknown address has to answer with `index.html`. For a sub-path set
 `VITE_BASE`, for example to `/algofun/`, before the build. Once opened, the page also works offline.
+How it is deployed: [docs/PLAN.md](docs/PLAN.md) (Chinese).
+
+Cargo asks for the private repository Next.Theme even here. Without access to it, compile the algorithms from a copy without the
+desktop app: run `bash deploy/workspace.sh` in the root, then `npm run wasm -- --manifest-path target/web-workspace/Cargo.toml`.
 
 ## :arrows_counterclockwise: Updates
 

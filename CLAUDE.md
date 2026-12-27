@@ -25,6 +25,7 @@ npm run build                        # wasm, types and page into web/dist
 - The web page runs the same algorithms: `crates/algo-web` compiles them to WebAssembly. Calls and answers are JSON through a small C ABI (no wasm-bindgen), pictures are raw RGBA. Never write an algorithm in TypeScript. What `algo-web` opens (films, structures, mazes, games) has a numeric handle and lives until `close`: every page closes its own when it goes away.
 - In the page everything runs on the main thread except fractals and the calendar solver: those run in a `Background` worker, and ending the worker is how they are cancelled.
 - `web/src/lib/colors.ts` holds the same role colors as `roles.rs`; a web test compares them. Change both. Festival themes and self-update are desktop only.
+- The web page is deployed like Next.Photos: `Jenkinsfile`, `deploy/build.sh`, `deploy/install.sh`, nginx under `/algofun/`. It builds from `deploy/workspace.sh`, a copy of the workspace without the desktop app, because cargo needs the private Next.Theme otherwise. `DEPLOY` is off by default until the page goes live; only the user decides that. This repository is public: no secrets or details of the server in these files.
 - An effect must not return what `scrollIntoView` returns: it is a promise in new browsers.
 - The UI is Chinese. Identifiers, comments and commit messages are English.
 - Page keys (play, step, seek) only work while the picture has the focus: ancestors see key events before text inputs.

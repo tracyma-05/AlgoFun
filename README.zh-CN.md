@@ -79,7 +79,10 @@ npm run build    # 全部重新构建，输出到 web/dist
 ```
 
 `web/dist` 是纯静态网站，没有后端；服务器要把不存在的地址都回到 `index.html`。放在子路径下时，构建前设置 `VITE_BASE`，
-例如 `/algofun/`。打开过一次后，断网也能用。
+例如 `/algofun/`。打开过一次后，断网也能用。部署方法见 [docs/PLAN.md](docs/PLAN.md)。
+
+cargo 在这里也会去取私有仓库 Next.Theme。没有权限时，用不含桌面版的副本编译算法：先在根目录运行 `bash deploy/workspace.sh`，
+再运行 `npm run wasm -- --manifest-path target/web-workspace/Cargo.toml`。
 
 ## :arrows_counterclockwise: 更新
 

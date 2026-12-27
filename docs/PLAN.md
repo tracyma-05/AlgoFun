@@ -87,7 +87,7 @@ web               React 界面（网页版）
 **测得（2026-12-27，本机，无界面 Edge，正式构建）**：首次绘制 156 ms，下载约 730 KB（压缩后）；排序、红黑树、迷宫、生命游戏播放时每秒
 60 帧；分形约 0.1 秒出第一张图，0.1–0.6 秒出精细图；同样的六个页面反复打开八轮，JS 堆停在 14.6 MB；117 个算法各打开一次后，没有
 留下未关闭的编号。
-**没有验证**：真实的手机和平板（只用浏览器模拟了触摸）、Safari 和 Firefox、部署到服务器。
+**没有验证**：真实的手机和平板（只用浏览器模拟了触摸）、Safari 和 Firefox。
 
 ## 4. 更新与发布
 
@@ -115,8 +115,42 @@ web               React 界面（网页版）
 **验证情况（2026-12-27）**：用本地服务器走通了发布脚本上传 2.0.0、窗口里从 1.9.0 更新到 2.0.0、取消下载、下载中关窗。
 **没有验证**：真实的 Next Hub、GitHub 工作流、只读安装目录、win-arm64。
 
+### 发布网页版
+
+与 Next.Photos 相同：Jenkins 从 `master` 拉代码，测试、构建，再在同一台机器上安装，地址是 `https://www.lemontree.asia/algofun/`。
+区别是它只有静态文件，没有服务、数据库和登录，任何人都能打开。**目前只有配置，还没有上线。**
+
+| 文件 | 作用 |
+| --- | --- |
+| `Jenkinsfile` | 流水线：工具、测试、构建、部署 |
+| `deploy/workspace.sh` | 复制一份不含桌面版的 workspace。桌面版依赖私有仓库 Next.Theme，cargo 编译别的 crate 时也会去取它；用副本就不需要它的权限 |
+| `deploy/build.sh` | 编译算法、构建页面，放到一个文件夹里 |
+| `deploy/install.sh` | 换上新版本和 nginx 配置，逐个地址检查；任何一步失败都恢复上一个版本和它的配置 |
+| `deploy/nginx-algofun.conf` | 静态文件的地址、类型、缓存和压缩 |
+
+页面放在 `/opt/algofun-web`，上一个版本在 `/opt/algofun-web.prev`。
+
+上线前要准备一次：
+
+1. 服务器上给 `jenkins` 用户装 [rustup](https://rustup.rs)，并确认有 C 编译器（Ubuntu 是 `build-essential`）和 Node.js 22.18 以上。
+   Rust 版本和 wasm 目标由流水线自己安装。
+2. 把代码合并到 `master` 并推送。
+3. 在 Jenkins 里建流水线任务 `algofun-web`：Pipeline script from SCM，分支 `master`。仓库是公开的，不要让它构建别人的 Pull Request。
+4. 先不勾 `DEPLOY` 运行一次，只测试和构建；没有问题再勾上运行，就上线了。
+5. 想让以后的提交自动上线，把 `Jenkinsfile` 里 `DEPLOY` 的默认值改成 `true`。
+
+不用 Jenkins 时，在服务器上手动运行：
+
+```bash
+bash deploy/build.sh artifacts/release
+bash artifacts/release/install.sh artifacts/release
+```
+
+**验证情况（2026-12-27）**：在 Linux 容器里按 `Jenkinsfile` 的步骤（部署除外）跑通了测试和构建，约 5 分钟；用真实的 nginx 1.30 验证了安装、
+第二次发布、nginx 配置出错和检查不通过时的恢复、第一次安装失败后不留东西；用浏览器验证了子路径、断网打开和新版本提示。
+**没有验证**：Jenkins 本身、服务器上的 nginx 和它前面的代理。
+
 ## 5. 没有做的
 
-- 网页版的部署（nginx、流水线）。
 - 其他语言的界面。
 - WPF 版的 Hangfire 定时任务页（框架演示）。

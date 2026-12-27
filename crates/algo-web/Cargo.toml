@@ -1,0 +1,22 @@
+[package]
+name = "algo-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The algorithms for the web page, as a WebAssembly module"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+algo-catalog.workspace = true
+algo-classic.workspace = true
+algo-fractal.workspace = true
+algo-game.workspace = true
+algo-graph.workspace = true
+algo-steps.workspace = true
+algo-structure.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }

@@ -1,0 +1,59 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "app/algofun"]
+default-members = ["app/algofun"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+algo-catalog = { path = "crates/algo-catalog" }
+algo-classic = { path = "crates/algo-classic" }
+algo-fractal = { path = "crates/algo-fractal" }
+algo-game = { path = "crates/algo-game" }
+algo-graph = { path = "crates/algo-graph" }
+algo-steps = { path = "crates/algo-steps" }
+algo-structure = { path = "crates/algo-structure" }
+
+anyhow = "1"
+async-channel = "2.5.0"
+chrono = { version = "0.4.46", features = ["serde"] }
+gpui-kit = "1.0.0"
+# Same major version GPUI already builds: fractals are handed to it as images.
+image = { version = "0.25", default-features = false }
+log = "0.4.35"
+next-theme = { git = "https://github.com/tracyma-05/Next.Theme", tag = "v0.3.2", features = ["skins"] }
+raw-window-handle = "0.6"
+rayon = "1.12"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+# The version Next.Theme draws its scenes with.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# native-tls uses the Windows certificate store, also behind TLS inspection.
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+windows-sys = "0.61"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+# Same as Next.Calculator: thin LTO links in parallel, fat LTO took many minutes for little gain.
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+panic = "abort"
+strip = true
+
+# algo-web for the browser. The page has to load it, which is worth a slower link.
+[profile.web]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+
+# gpui is slow unoptimized. No debug info for dependencies: their pdb was hundreds of MB.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

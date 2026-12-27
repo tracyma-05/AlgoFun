@@ -1,0 +1,183 @@
+# Builds the desktop app when a version tag is pushed and publishes it:
+#   - to Next.Hub as app "algofun" (win-x64; the app is Windows-only).
+#     Installed copies ask it for the latest release and offer the update (app/algofun/src/update.rs).
+#   - to a GitHub Release of this repository, with every package attached.
+#
+# Release a version:
+#   1. set version in the root Cargo.toml, [workspace.package] (run `cargo check` so Cargo.lock
+#      follows), commit ("Release 2.0.0") and merge it into master
+#   2. on master: git tag v2.0.0 && git push origin master v2.0.0
+# The tagged commit must be on master and the tag must equal Cargo.toml's version (both checked below).
+#
+# The package is built by the same script as a local build (scripts/publish-local.ps1 -Zip).
+# scripts/release.ps1 still releases from a PC without CI.
+#
+# Settings → Secrets and variables → Actions:
+#   secret   NEXT_THEME_DEPLOY_KEY  private half of a read-only deploy key of Next.Theme; every build needs it
+#   secret   NEXT_HUB_TOKEN         a publish token created on the algofun page in Next.Hub
+#   variable NEXT_HUB_URL           the API address, HUB_URL in app/algofun/src/update.rs
+#   variable NEXT_HUB_APP           algofun
+# Without NEXT_HUB_URL the GitHub Release is still made, and nothing goes to Next.Hub.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # A trial build from any branch (Actions → Release → Run workflow, or gh workflow run release.yml --ref <branch>):
+  # tests and all builds run, the packages stay as workflow artifacts, nothing is released.
+  workflow_dispatch:
+
+permissions:
+  contents: write # create the release and upload its assets
+
+env:
+  CARGO_TERM_COLOR: always
+  # The git command, unlike cargo's own git, uses the access set up for Next.Theme.
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the check needs the history of master
+
+      - name: Check that the tag is on master
+        if: github.ref_type == 'tag'
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on master. Merge it into master first, then re-run this workflow."
+            exit 1
+          fi
+
+      - name: Read the version from the tag
+        id: version
+        run: |
+          declared="$(sed -nE 's/^version *= *"([^"]+)".*/\1/p' Cargo.toml | head -1)"
+          version="$declared"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then version="${GITHUB_REF_NAME#v}"; fi
+          if [ "$version" != "$declared" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version = \"$declared\" in Cargo.toml."
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: version
+    # The app only compiles for Windows.
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # Next.Theme is a private repository; the key only reads that one.
+      - name: Allow access to Next.Theme
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.NEXT_THEME_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/next_theme)
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
+          git config --global core.sshCommand "ssh -i ~/.ssh/next_theme -o IdentitiesOnly=yes"
+          git config --global url."ssh://git@github.com/tracyma-05/Next.Theme".insteadOf "https://github.com/tracyma-05/Next.Theme"
+
+      # The toolchain is pinned in rust-toolchain.toml; rustup installs it on the first cargo call.
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+  windows:
+    name: Build (Windows)
+    needs: [version, test]
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # Next.Theme is a private repository; the key only reads that one.
+      - name: Allow access to Next.Theme
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.NEXT_THEME_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/next_theme)
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
+          git config --global core.sshCommand "ssh -i ~/.ssh/next_theme -o IdentitiesOnly=yes"
+          git config --global url."ssh://git@github.com/tracyma-05/Next.Theme".insteadOf "https://github.com/tracyma-05/Next.Theme"
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+
+      # artifacts/algofun-<version>-win-x64.zip
+      - name: Build and package
+        shell: pwsh
+        run: ./scripts/publish-local.ps1 -Zip -PackageOnly -Output artifacts/release
+
+      # Only a hand-over to the release job: workflow artifacts need a GitHub login and expire,
+      # so the published copies are the release assets (and Next.Hub), not these.
+      - name: Hand the package to the release job
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: artifacts/algofun-${{ needs.version.outputs.value }}-*.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    name: Publish the release
+    needs: [version, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the notes are the commits since the previous release
+
+      - name: Collect the packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - name: Write the release notes
+        run: |
+          # Commit subjects since the previous release: its tag, or before tags existed, the last
+          # "Release x" commit before this one. Only what is in the desktop app.
+          # The same draft scripts/release.ps1 opens in Notepad.
+          since="$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2> /dev/null ||
+                   git log --grep='^Release ' --format=%H -1 "$GITHUB_REF_NAME^" || true)"
+          range="${since:+$since..}$GITHUB_REF_NAME"
+          git log "$range" --no-merges --format='- %s' -- app crates Cargo.toml | grep -v '^- Release ' > release-notes.md || true
+          cat release-notes.md
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A re-run replaces the assets of the release it created the first time.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" packages/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" packages/* --title "$GITHUB_REF_NAME" --verify-tag \
+              --notes-file release-notes.md
+          fi
+
+      - name: Publish to Next.Hub
+        if: vars.NEXT_HUB_URL != ''
+        env:
+          NEXT_HUB_URL: ${{ vars.NEXT_HUB_URL }}
+          NEXT_HUB_APP: ${{ vars.NEXT_HUB_APP }}
+          NEXT_HUB_TOKEN: ${{ secrets.NEXT_HUB_TOKEN }}
+        run: bash .github/scripts/publish-next-hub.sh "${{ needs.version.outputs.value }}" release-notes.md packages/*

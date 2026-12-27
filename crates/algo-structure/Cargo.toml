@@ -1,0 +1,11 @@
+[package]
+name = "algo-structure"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Data structures whose operations are recorded step by step"
+
+[dependencies]
+algo-steps.workspace = true

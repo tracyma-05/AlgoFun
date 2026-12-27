@@ -2,13 +2,19 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Cargo workspace: the algorithms are in `crates/`, the desktop app (GPUI, Windows) in `app/algofun`.
+Cargo workspace: the algorithms are in `crates/`, the desktop app (GPUI, Windows) in `app/algofun`, the web page (React, MUI) in `web/`.
 
 ```powershell
 cargo run -p algofun                 # set ALGOFUN_DATA_DIR to keep test runs away from %APPDATA%\AlgoFun
 cargo test --workspace               # the app's tests open every algorithm and paint it
 ./scripts/publish-local.ps1          # release build to C:\Data\publishes\algofun
 ./scripts/release.ps1                # publishes to Next Hub; only when the user asks for a release
+
+# in web/ (once: rustup target add wasm32-unknown-unknown)
+npm run wasm                         # after every change in crates/; the tests and the page use the built file
+npm run dev                          # port 5176
+npm run typecheck; npm test          # the tests open every algorithm of the catalog in the wasm file
+npm run build                        # wasm, types and page into web/dist
 ```
 
 - Same architecture as Next.Calculator: crates without any UI dependency, one GPUI app, colors only from `next-theme` (`Palette`, git tag in `Cargo.toml`). Design and scope: `docs/PLAN.md`.
@@ -16,6 +22,10 @@ cargo test --workspace               # the app's tests open every algorithm and 
 - Colors have meanings, not values: algorithms use `algo_steps::Role`, `app/algofun/src/ui/roles.rs` maps them to colors. A test checks their contrast in light and dark.
 - To add an algorithm: implement and register it in its crate, then describe it in `algo-catalog` under the same `id`. Tests fail when one of the two is missing.
 - Self-update through Next Hub (app key `algofun`): `update.rs` does the work, `updater.rs` holds the state, `ui/update.rs` the dialog, all kept in step with Next.Calculator. A tag `vX.Y.Z` on `master` runs `.github/workflows/release.yml`. To try an update, point `ALGOFUN_UPDATE_URL` of a release build at a local manifest.
+- The web page runs the same algorithms: `crates/algo-web` compiles them to WebAssembly. Calls and answers are JSON through a small C ABI (no wasm-bindgen), pictures are raw RGBA. Never write an algorithm in TypeScript. What `algo-web` opens (films, structures, mazes, games) has a numeric handle and lives until `close`: every page closes its own when it goes away.
+- In the page everything runs on the main thread except fractals and the calendar solver: those run in a `Background` worker, and ending the worker is how they are cancelled.
+- `web/src/lib/colors.ts` holds the same role colors as `roles.rs`; a web test compares them. Change both. Festival themes and self-update are desktop only.
+- An effect must not return what `scrollIntoView` returns: it is a promise in new browsers.
 - The UI is Chinese. Identifiers, comments and commit messages are English.
 - Page keys (play, step, seek) only work while the picture has the focus: ancestors see key events before text inputs.
 

@@ -1,0 +1,250 @@
+//! The games that are played by hand: what the page can do in them, and what it sees.
+
+use algo_game::calendar::{self, Date, Form, Kind, Placed, Puzzle, SIDE};
+use algo_game::life::{Life, PATTERNS};
+use algo_game::mines::{Cover, Mines, State};
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::AtomicBool;
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum LifeAct {
+    Look,
+    Step,
+    Place { pattern: usize },
+    Set { row: usize, column: usize, alive: bool },
+    Scatter { seed: u32 },
+    Clear,
+}
+
+#[derive(Serialize)]
+pub struct LifeView {
+    /// `1` is alive; row after row.
+    cells: String,
+    generation: u64,
+    count: usize,
+}
+
+pub fn life(life: &mut Life, act: LifeAct) -> Result<LifeView, String> {
+    const SHARE: f64 = 0.28;
+    match act {
+        LifeAct::Look => {}
+        LifeAct::Step => life.step(),
+        LifeAct::Place { pattern } => life.place(PATTERNS.get(pattern).ok_or("没有这个图案")?),
+        LifeAct::Set { row, column, alive } => life.set(row, column, alive),
+        LifeAct::Scatter { seed } => life.scatter(SHARE, seed.into()),
+        LifeAct::Clear => life.clear(),
+    }
+    Ok(LifeView { cells: life.cells().iter().map(|c| if *c { '1' } else { '0' }).collect(), generation: life.generation, count: life.count() })
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum MinesAct {
+    Look,
+    /// Opens a closed field, or what is around an open one.
+    Open { at: usize },
+    Flag { at: usize },
+}
+
+#[derive(Serialize)]
+pub struct MinesView {
+    rows: usize,
+    columns: usize,
+    mines: usize,
+    flags: usize,
+    started: bool,
+    state: &'static str,
+    /// The mine that was opened.
+    hit: Option<usize>,
+    /// `.` closed, `f` flagged, a digit when open; when it is over also `*` for a mine and `x` for a wrong flag.
+    fields: String,
+}
+
+pub fn mines(game: &mut Mines, act: MinesAct) -> Result<MinesView, String> {
+    let known = |at: usize| if at < game.fields().len() { Ok(at) } else { Err("没有这一格".to_string()) };
+    match act {
+        MinesAct::Look => {}
+        MinesAct::Open { at } => {
+            let at = known(at)?;
+            if game.fields()[at].cover == Cover::Open { game.open_around(at) } else { game.open(at) }
+        }
+        MinesAct::Flag { at } => {
+            let at = known(at)?;
+            game.toggle_flag(at);
+        }
+    }
+    let is_over = game.state() != State::Playing;
+    let field = |f: &algo_game::mines::Field| match f.cover {
+        Cover::Flagged if is_over && !f.mine => 'x',
+        Cover::Flagged => 'f',
+        Cover::Closed if is_over && f.mine => '*',
+        Cover::Closed => '.',
+        Cover::Open => char::from(b'0' + f.near),
+    };
+    let (state, hit) = match game.state() {
+        State::Playing => ("playing", None),
+        State::Won => ("won", None),
+        State::Lost(at) => ("lost", Some(at)),
+    };
+    Ok(MinesView { rows: game.rows, columns: game.columns, mines: game.mines, flags: game.flags(), started: game.has_started(), state, hit, fields: game.fields().iter().map(field).collect() })
+}
+
+/// `month` and `day` count from 1, `weekday` from 0 for Sunday.
+#[derive(Deserialize, Clone, Copy)]
+pub struct Day {
+    month: usize,
+    day: usize,
+    weekday: usize,
+}
+
+/// A piece on the board with the numbers of its cells.
+#[derive(Deserialize, Serialize)]
+pub struct Lying {
+    piece: usize,
+    cells: Vec<usize>,
+}
+
+impl Lying {
+    fn from(placed: &Placed) -> Self {
+        Self { piece: placed.piece, cells: numbers(placed.cells) }
+    }
+
+    fn placed(&self) -> Placed {
+        Placed { piece: self.piece, cells: self.cells.iter().filter(|c| **c < SIDE * SIDE).fold(0, |bits, c| bits | 1 << c) }
+    }
+}
+
+fn numbers(cells: u64) -> Vec<usize> {
+    (0..SIDE * SIDE).filter(|i| cells >> i & 1 == 1).collect()
+}
+
+pub struct Calendar {
+    puzzle: Puzzle,
+    /// As the pieces are turned now.
+    forms: Vec<Form>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum CalendarAct {
+    Look,
+    /// Puts a piece down with the corner of its form at a place.
+    Place { piece: usize, row: isize, column: isize },
+    /// Takes the piece at a place from the board.
+    Lift { row: usize, column: usize },
+    Rotate { piece: usize },
+    Flip { piece: usize },
+    Undo,
+    Clear,
+    Show { pieces: Vec<Lying> },
+}
+
+#[derive(Serialize)]
+pub struct CalendarView {
+    labels: Vec<Option<String>>,
+    /// The date.
+    marks: Vec<usize>,
+    /// The piece on each cell.
+    owners: Vec<Option<usize>>,
+    /// Cells that still have to be covered.
+    free: Vec<usize>,
+    pieces: Vec<Lying>,
+    forms: Vec<Form>,
+    solved: bool,
+    /// The piece that was lifted, and which of its cells was taken.
+    lifted: Option<(usize, (usize, usize))>,
+}
+
+fn day(kind: Kind, day: Day) -> Result<(Kind, Date), String> {
+    if !(1..=12).contains(&day.month) || !(1..=31).contains(&day.day) || day.weekday > 6 {
+        return Err("没有这一天".to_string());
+    }
+    Ok((kind, Date { month: day.month, day: day.day, weekday: day.weekday }))
+}
+
+fn kind(with_week: bool) -> Kind {
+    if with_week { Kind::WithWeek } else { Kind::WithoutWeek }
+}
+
+impl Calendar {
+    pub fn new(with_week: bool, date: Day) -> Result<Self, String> {
+        let (kind, date) = day(kind(with_week), date)?;
+        Ok(Self { puzzle: Puzzle::new(kind, date), forms: (0..kind.pieces()).map(|piece| kind.form(piece)).collect() })
+    }
+
+    pub fn act(&mut self, act: CalendarAct) -> Result<CalendarView, String> {
+        let known = |piece: usize| if piece < self.forms.len() { Ok(piece) } else { Err("没有这一块".to_string()) };
+        let mut lifted = None;
+        match act {
+            CalendarAct::Look => {}
+            CalendarAct::Place { piece, row, column } => {
+                let piece = known(piece)?;
+                if let Some(cells) = calendar::covered(&self.forms[piece], row, column) {
+                    self.puzzle.place(piece, cells);
+                }
+            }
+            CalendarAct::Lift { row, column } => {
+                let on_board = if row < SIDE && column < SIDE { self.puzzle.piece_at(row, column) } else { None };
+                if let Some(placed) = on_board.and_then(|piece| self.puzzle.placed().iter().find(|p| p.piece == piece)).copied() {
+                    let (form, corner) = form_of(placed.cells);
+                    self.forms[placed.piece] = form;
+                    self.puzzle.remove(placed.piece);
+                    lifted = Some((placed.piece, (row - corner.0, column - corner.1)));
+                }
+            }
+            CalendarAct::Rotate { piece } => {
+                let piece = known(piece)?;
+                self.forms[piece] = calendar::rotated(&self.forms[piece]);
+            }
+            CalendarAct::Flip { piece } => {
+                let piece = known(piece)?;
+                self.forms[piece] = calendar::flipped(&self.forms[piece]);
+            }
+            CalendarAct::Undo => {
+                self.puzzle.undo();
+            }
+            CalendarAct::Clear => self.puzzle.clear(),
+            CalendarAct::Show { pieces } => {
+                pieces.iter().try_for_each(|p| known(p.piece).map(|_| ()))?;
+                self.puzzle.show(&pieces.iter().map(Lying::placed).collect::<Vec<_>>());
+            }
+        }
+        Ok(self.view(lifted))
+    }
+
+    fn view(&self, lifted: Option<(usize, (usize, usize))>) -> CalendarView {
+        let kind = self.puzzle.kind;
+        let places = || (0..SIDE * SIDE).map(|i| (i / SIDE, i % SIDE));
+        CalendarView {
+            labels: places().map(|(r, c)| kind.label(r, c)).collect(),
+            marks: numbers(kind.marks(self.puzzle.date)),
+            owners: places().map(|(r, c)| self.puzzle.piece_at(r, c)).collect(),
+            free: numbers(self.puzzle.free()),
+            pieces: self.puzzle.placed().iter().map(Lying::from).collect(),
+            forms: self.forms.clone(),
+            solved: self.puzzle.is_solved(),
+            lifted,
+        }
+    }
+}
+
+/// The form and where its corner is.
+fn form_of(cells: u64) -> (Form, (usize, usize)) {
+    let all: Vec<(usize, usize)> = numbers(cells).into_iter().map(|i| (i / SIDE, i % SIDE)).collect();
+    let (top, left) = (all.iter().map(|c| c.0).min().unwrap_or(0), all.iter().map(|c| c.1).min().unwrap_or(0));
+    (all.into_iter().map(|(r, c)| (r - top, c - left)).collect(), (top, left))
+}
+
+/// Takes a while: call it in a worker, which can be ended.
+pub fn solve(with_week: bool, date: Day, pieces: &[Lying], limit: usize) -> Result<Vec<Vec<Lying>>, String> {
+    let (kind, date) = day(kind(with_week), date)?;
+    let mut puzzle = Puzzle::new(kind, date);
+    for piece in pieces {
+        if piece.piece >= kind.pieces() || !puzzle.place(piece.piece, piece.placed().cells) {
+            return Err("这些拼块放不下".to_string());
+        }
+    }
+    let found = calendar::solve(&puzzle, limit, &AtomicBool::new(false));
+    Ok(found.iter().map(|solution| solution.iter().map(Lying::from).collect()).collect())
+}

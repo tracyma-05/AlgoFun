@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 0 482 482" fill="none" stroke="#1296db" stroke-width="31">
+  <g transform="translate(226 241)">
+    <ellipse rx="107.5" ry="225.5"/>
+    <ellipse rx="107.5" ry="225.5" transform="rotate(60)"/>
+    <ellipse rx="107.5" ry="225.5" transform="rotate(-60)"/>
+    <path stroke-width="17" stroke-linecap="round" d="M-61 3h42M-40-18v42M21 3h42"/>
+  </g>
+</svg>

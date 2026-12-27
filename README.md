@@ -10,11 +10,12 @@
 
 ## :rocket: About
 
-**AlgoFun** is a Windows desktop app that draws algorithms and data structures at work. Play, pause, go back or jump to any
+**AlgoFun** draws algorithms and data structures at work, as a Windows desktop app and as a web page. Play, pause, go back or jump to any
 step; every step is explained in one sentence. The user interface is in Chinese.
 
 Version 2.0 is a rewrite in **Rust** with [GPUI](https://www.gpui.rs); its look comes from
-[Next.Theme](https://github.com/tracyma-05/Next.Theme). The WPF version (1.x) is gone; its last state is in
+[Next.Theme](https://github.com/tracyma-05/Next.Theme). The web page is made with React and runs the same algorithms, compiled
+to WebAssembly. The WPF version (1.x) is gone; its last state is in
 the git history (`git log -- src/AlgoFun`).
 
 ## :sparkles: What is in it
@@ -36,6 +37,8 @@ the git history (`git log -- src/AlgoFun`).
 
 ## :keyboard: Keys
 
+In the desktop app; the web page has Space, the arrows, Home, End, + − 0, and / for the search.
+
 | Keys | What they do |
 | --- | --- |
 | Ctrl+0, Ctrl+1 … Ctrl+9 | overview, the first nine categories |
@@ -45,6 +48,8 @@ the git history (`git log -- src/AlgoFun`).
 | + − 0 | zoom in, zoom out, reset (fractals and data structures) |
 
 ## :memo: Build
+
+### Desktop
 
 Windows and [rustup](https://rustup.rs) are needed; the toolchain is pinned in `rust-toolchain.toml` and installs itself.
 
@@ -56,9 +61,30 @@ cargo test --workspace
 
 Settings and logs are in `%APPDATA%\AlgoFun`; the environment variable `ALGOFUN_DATA_DIR` moves them.
 
+### Web
+
+[Node.js](https://nodejs.org) 22.18 or later and rustup are needed. Once, in the root of the repository:
+
+```powershell
+rustup target add wasm32-unknown-unknown
+```
+
+Then, in `web/`:
+
+```powershell
+npm ci
+npm run wasm     # compiles the algorithms; again after every change in crates/
+npm run dev      # http://localhost:5176
+npm test
+npm run build    # everything, into web/dist
+```
+
+`web/dist` is a static site without a server part: every unknown address has to answer with `index.html`. For a sub-path set
+`VITE_BASE`, for example to `/algofun/`, before the build. Once opened, the page also works offline.
+
 ## :arrows_counterclockwise: Updates
 
-AlgoFun looks for a new version 20 seconds after it starts and every 12 hours, and installs it when you agree. The palette button
+The desktop app looks for a new version 20 seconds after it starts and every 12 hours, and installs it when you agree. The palette button
 in the title bar opens a menu where you can check now or turn this off. How a version is released: [docs/PLAN.md](docs/PLAN.md) (Chinese).
 
 ## :ambulance: License

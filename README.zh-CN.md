@@ -10,10 +10,11 @@
 
 ## :rocket: 关于
 
-**AlgoFun** 是一个 Windows 桌面应用，把算法和数据结构画出来，一步步看它们怎么工作：可以播放、暂停、后退、跳到任意一步，
-每一步都有一句话说明。
+**AlgoFun** 把算法和数据结构画出来，一步步看它们怎么工作：可以播放、暂停、后退、跳到任意一步，每一步都有一句话说明。
+有 Windows 桌面版和网页版。
 
 2.0 用 **Rust** 和 [GPUI](https://www.gpui.rs) 重写，外观来自 [Next.Theme](https://github.com/tracyma-05/Next.Theme)。
+网页版用 React 做界面，运行的是同一套算法（编译成 WebAssembly）。
 原来的 WPF 版（1.x）已删除，最后的状态在 git 历史里（`git log -- src/AlgoFun`）。
 
 ## :sparkles: 内容
@@ -35,6 +36,8 @@
 
 ## :keyboard: 快捷键
 
+这是桌面版的快捷键；网页版有空格、方向键、Home、End、+ − 0，以及搜索用的 /。
+
 | 按键 | 作用 |
 | --- | --- |
 | Ctrl+0，Ctrl+1 … Ctrl+9 | 总览，前九个分类 |
@@ -44,6 +47,8 @@
 | + − 0 | 放大、缩小、复位（分形和数据结构） |
 
 ## :memo: 构建
+
+### 桌面版
 
 需要 Windows 和 [rustup](https://rustup.rs)；工具链版本写在 `rust-toolchain.toml` 里，会自动安装。
 
@@ -55,9 +60,30 @@ cargo test --workspace
 
 设置和日志在 `%APPDATA%\AlgoFun`，可以用环境变量 `ALGOFUN_DATA_DIR` 换到别处。
 
+### 网页版
+
+需要 [Node.js](https://nodejs.org) 22.18 以上和 rustup。先在仓库根目录运行一次：
+
+```powershell
+rustup target add wasm32-unknown-unknown
+```
+
+然后在 `web/` 里：
+
+```powershell
+npm ci
+npm run wasm     # 编译算法；改了 crates/ 之后要再运行
+npm run dev      # http://localhost:5176
+npm test
+npm run build    # 全部重新构建，输出到 web/dist
+```
+
+`web/dist` 是纯静态网站，没有后端；服务器要把不存在的地址都回到 `index.html`。放在子路径下时，构建前设置 `VITE_BASE`，
+例如 `/algofun/`。打开过一次后，断网也能用。
+
 ## :arrows_counterclockwise: 更新
 
-启动 20 秒后、之后每 12 小时检查一次新版本，经你同意才安装。点标题栏的调色板按钮，可以立即检查或关掉自动检查。
+桌面版启动 20 秒后、之后每 12 小时检查一次新版本，经你同意才安装。点标题栏的调色板按钮，可以立即检查或关掉自动检查。
 发布一个版本的步骤见 [docs/PLAN.md](docs/PLAN.md)。
 
 ## :ambulance: 许可证

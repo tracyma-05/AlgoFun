@@ -266,6 +266,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "algo-web"
+version = "2.0.0"
+dependencies = [
+ "algo-catalog",
+ "algo-classic",
+ "algo-fractal",
+ "algo-game",
+ "algo-graph",
+ "algo-steps",
+ "algo-structure",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "algofun"
 version = "2.0.0"
 dependencies = [

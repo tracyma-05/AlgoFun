@@ -10,5 +10,6 @@
 node_modules/
 /web/dist/
 /web/dev-dist/
+/web/src/engine/algo.wasm
 *.tsbuildinfo
 .env*

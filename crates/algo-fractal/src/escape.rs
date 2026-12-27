@@ -50,18 +50,22 @@ fn in_main_parts(x: f64, y: f64) -> bool {
 
 fn newton(mut x: f64, mut y: f64, degree: i32) -> Option<(usize, u32)> {
     const MOST: u32 = 60;
+    let n = f64::from(degree);
     for i in 0..MOST {
-        let (radius, angle) = (x.hypot(y), y.atan2(x));
-        if radius < 1e-12 {
+        if x * x + y * y < 1e-24 {
             return None;
         }
-        // z − (zⁿ − 1) / (n zⁿ⁻¹) = ((n − 1) z + z¹⁻ⁿ) / n
-        let n = f64::from(degree);
-        let (power, turn) = (radius.powi(1 - degree), angle * (1. - n));
-        let (new_x, new_y) = (((n - 1.) * x + power * turn.cos()) / n, ((n - 1.) * y + power * turn.sin()) / n);
-        let moved = (new_x - x).hypot(new_y - y);
+        // zⁿ⁻¹ by multiplication: with angles and radii it took many times as long.
+        let (mut power_x, mut power_y) = (x, y);
+        for _ in 2..degree {
+            (power_x, power_y) = (power_x * x - power_y * y, power_x * y + power_y * x);
+        }
+        let size = power_x * power_x + power_y * power_y;
+        // z − (zⁿ − 1) / (n zⁿ⁻¹) = ((n − 1) z + 1 / zⁿ⁻¹) / n
+        let (new_x, new_y) = (((n - 1.) * x + power_x / size) / n, ((n - 1.) * y - power_y / size) / n);
+        let moved = (new_x - x).powi(2) + (new_y - y).powi(2);
         (x, y) = (new_x, new_y);
-        if moved < 1e-5 {
+        if moved < 1e-10 {
             let root = (y.atan2(x) / std::f64::consts::TAU * n).round().rem_euclid(n);
             return Some((root as usize, i));
         }

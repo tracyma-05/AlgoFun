@@ -322,11 +322,13 @@ impl CalendarPage {
         let columns = (1..=n).max_by(|a, b| fits(*a).total_cmp(&fits(*b))).unwrap_or(1);
         let origin = bounds.origin + point(px(MARGIN), px(MARGIN));
         let small = fits(columns);
-        let top = if beside { origin.y + px(((h - board) / 2.).max(0.)) } else { origin.y };
+        let middle = |used: f32| if beside { origin.y + px(((h - used) / 2.).max(0.)) } else { origin.y };
+        let top = middle(board);
+        let tray_top = top.min(middle(n.div_ceil(columns) as f32 * step * small));
         let tray_used = columns as f32 * step * small;
         let centered = |used: f32| origin.x + px(((w - used) / 2.).max(0.));
         let left = centered(if beside { board + 2. * MARGIN + tray_used } else { board });
-        let tray = if beside { point(left + px(board + 2. * MARGIN), top) } else { point(centered(tray_used), top + px(board + MARGIN)) };
+        let tray = if beside { point(left + px(board + 2. * MARGIN), tray_top) } else { point(centered(tray_used), top + px(board + MARGIN)) };
         self.places = Places { board: point(left, top), cell, tray, tray_columns: columns, small };
     }
 

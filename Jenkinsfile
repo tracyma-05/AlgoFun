@@ -1,4 +1,5 @@
-// CI/CD of the web page on Jenkins (job "algofun-web", Pipeline script from SCM, branch master).
+// CI/CD of the web page on Jenkins (job "algofun-web", Pipeline script from SCM, branch master). Not in use: the page is
+// deployed with deploy/deploy.sh.
 // Runs as the jenkins user on the machine it deploys to; deploy/install.sh does the install and goes back to the
 // previous release if the new one does not answer. The desktop app is released by .github/workflows/release.yml.
 // What the machine needs once: docs/PLAN.md, "发布网页版".

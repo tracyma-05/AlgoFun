@@ -76,6 +76,10 @@ expect /algofun/sw.js 200
 expect /algofun/manifest.webmanifest 200 application/manifest+json
 expect "/algofun/$WASM" 200 application/wasm
 expect /algofun/assets/missing.js 404
+# What the page itself asks for: the files can be in place while it looks for them at another address.
+while read -r path; do
+  expect "$path" 200
+done < <(grep -oE '(src|href)="[^"]+"' "$SRC/algofun/index.html" | cut -d'"' -f2)
 if ! get "https://$SITE/algofun/" | cmp -s - "$SRC/algofun/index.html"; then
   echo "   the page is not the one of this release" >&2
   failed=1

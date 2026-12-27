@@ -117,38 +117,42 @@ web               React 界面（网页版）
 
 ### 发布网页版
 
-与 Next.Photos 相同：Jenkins 从 `master` 拉代码，测试、构建，再在同一台机器上安装，地址是 `https://www.lemontree.asia/algofun/`。
-区别是它只有静态文件，没有服务、数据库和登录，任何人都能打开。**目前只有配置，还没有上线。**
+在本机构建和测试，再用 SSH 传到服务器安装，地址是 `https://www.lemontree.asia/algofun/`。它只有静态文件，没有服务、数据库和登录，
+任何人都能打开。算法在构建时编译成 WebAssembly，所以本机要有 Rust 和 Node.js，服务器不用。**2026-12-27 上线。**
+
+```powershell
+& 'C:\Program Files\Git\bin\bash.exe' deploy/deploy.sh <用户@服务器>
+```
+
+- 这条命令会直接上线。它构建的是当前文件夹里的内容，包括没有提交的修改。
+- PowerShell 里直接写 `bash` 用的是 WSL，那里没有本机的 Rust 和 Node.js。
+- 仓库是公开的，服务器地址只在运行时传入，不要写进文件。
+- 服务器要有 nginx（网站配置里包含 `/etc/nginx/applications.d/*.conf`）、curl、免密码的 sudo，本机要能用密钥登录。
+- 任何一步失败都不会影响线上的版本：测试不通过就不上传，上传中断就不安装，安装后检查不通过就恢复。
 
 | 文件 | 作用 |
 | --- | --- |
-| `Jenkinsfile` | 流水线：工具、测试、构建、部署 |
+| `deploy/deploy.sh` | 检查服务器，构建，测试，上传，安装 |
 | `deploy/workspace.sh` | 复制一份不含桌面版的 workspace。桌面版依赖私有仓库 Next.Theme，cargo 编译别的 crate 时也会去取它；用副本就不需要它的权限 |
 | `deploy/build.sh` | 编译算法、构建页面，放到一个文件夹里 |
 | `deploy/install.sh` | 换上新版本和 nginx 配置，逐个地址检查；任何一步失败都恢复上一个版本和它的配置 |
 | `deploy/nginx-algofun.conf` | 静态文件的地址、类型、缓存和压缩 |
+| `Jenkinsfile` | 备用的流水线，没有启用 |
 
 页面放在 `/opt/algofun-web`，上一个版本在 `/opt/algofun-web.prev`。
 
-上线前要准备一次：
+以后想改成推送后自动构建，可以启用 `Jenkinsfile`，那时服务器才需要 Rust：
 
-1. 服务器上给 `jenkins` 用户装 [rustup](https://rustup.rs)，并确认有 C 编译器（Ubuntu 是 `build-essential`）和 Node.js 22.18 以上。
-   Rust 版本和 wasm 目标由流水线自己安装。
-2. 把代码合并到 `master` 并推送。
-3. 在 Jenkins 里建流水线任务 `algofun-web`：Pipeline script from SCM，分支 `master`。仓库是公开的，不要让它构建别人的 Pull Request。
-4. 先不勾 `DEPLOY` 运行一次，只测试和构建；没有问题再勾上运行，就上线了。
-5. 想让以后的提交自动上线，把 `Jenkinsfile` 里 `DEPLOY` 的默认值改成 `true`。
+1. 给 `jenkins` 用户装 [rustup](https://rustup.rs)，并确认有 C 编译器（Ubuntu 是 `build-essential`）和 Node.js 22.18 以上。
+   再装好 `rust-toolchain.toml` 里的 Rust 版本和 `wasm32-unknown-unknown`：流水线也会装，但网速慢时会超过它 30 分钟的限时。
+2. 建流水线任务 `algofun-web`：Pipeline script from SCM，分支 `master`。仓库是公开的，不要让它构建别人的 Pull Request。
+   要新建空白任务，不要复制 `next-photos`：Jenkins 会把那边的 `DEPLOY=true` 和轮询一起复制过来，新任务可能自己就上线了。
+3. 先不勾 `DEPLOY` 运行一次，只测试和构建；没有问题再勾上运行。想让提交自动上线，把 `DEPLOY` 的默认值改成 `true`。
 
-不用 Jenkins 时，在服务器上手动运行：
-
-```bash
-bash deploy/build.sh artifacts/release
-bash artifacts/release/install.sh artifacts/release
-```
-
-**验证情况（2026-12-27）**：在 Linux 容器里按 `Jenkinsfile` 的步骤（部署除外）跑通了测试和构建，约 5 分钟；用真实的 nginx 1.30 验证了安装、
-第二次发布、nginx 配置出错和检查不通过时的恢复、第一次安装失败后不留东西；用浏览器验证了子路径、断网打开和新版本提示。
-**没有验证**：Jenkins 本身、服务器上的 nginx 和它前面的代理。
+**验证情况（2026-12-27）**：在 Windows 上用 `deploy/deploy.sh` 发布到服务器，再用浏览器从外网打开：首页、直接打开算法页、分形、断网打开和
+手机尺寸都正常。用容器代替服务器验证了连不上服务器、测试不通过、上传中断、安装时断线、外网打不开，以及 nginx 配置出错和检查不通过时的恢复。
+第一次发布的页面打不开：Git Bash 把 `VITE_BASE` 改成了 Windows 路径。现在构建时不再转换，安装时也会逐个检查页面引用的文件。
+**没有验证**：真实手机、Safari 和 Firefox、Jenkins 本身。
 
 ## 5. 没有做的
 

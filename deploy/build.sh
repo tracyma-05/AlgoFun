@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a release of the web page for install.sh into <out-dir>. Used by the Jenkinsfile; also runs by hand on Linux.
+# Builds a release of the web page for install.sh into <out-dir>. Used by deploy.sh and the Jenkinsfile.
 #
 #   deploy/build.sh <out-dir>
 set -euo pipefail
@@ -16,6 +16,8 @@ npm ci --prefer-offline --no-audit --no-fund
 npm run wasm -- --locked --manifest-path target/web-workspace/Cargo.toml
 
 echo "==> Building the page"
+# Git Bash would hand it to Node as C:/Program Files/Git/algofun/.
+export MSYS2_ENV_CONV_EXCL=VITE_BASE
 VITE_BASE=/algofun/ npm run build:page
 cp -r dist "$OUT/algofun"
 

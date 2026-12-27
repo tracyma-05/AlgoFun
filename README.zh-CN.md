@@ -13,7 +13,7 @@
 **AlgoFun** 把算法和数据结构画出来，一步步看它们怎么工作：可以播放、暂停、后退、跳到任意一步，每一步都有一句话说明。
 有 Windows 桌面版和网页版。
 
-**网页版直接打开就能用：<https://www.lemontree.asia/algofun/>**
+**网页版：<https://www.lemontree.asia/algofun/>**（需要登录）
 
 2.0 用 **Rust** 和 [GPUI](https://www.gpui.rs) 重写，外观来自 [Next.Theme](https://github.com/tracyma-05/Next.Theme)。
 网页版用 React 做界面，运行的是同一套算法（编译成 WebAssembly）。

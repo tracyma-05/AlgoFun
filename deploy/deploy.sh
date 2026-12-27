@@ -25,6 +25,14 @@ remote 'command -v curl >/dev/null && sudo -n test -d /etc/nginx/applications.d'
   exit 1
 }
 
+# Without its client in Next.SSO nobody could sign in. The challenge is the example of RFC 7636.
+SIGN_IN="https://www.lemontree.asia/sso/identity/connect/authorize?client_id=algofun_web&response_type=code&scope=openid%20profile%20offline_access&redirect_uri=https%3A%2F%2Fwww.lemontree.asia%2Falgofun%2Fsignin-callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+answer="$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$SIGN_IN" || true)"
+[ "$answer" = 302 ] || {
+  echo "Next.SSO does not know the client algofun_web yet (it answered $answer, not 302): docs/PLAN.md" >&2
+  exit 1
+}
+
 bash "$ROOT/deploy/build.sh" "$RELEASE"
 
 echo "==> Testing"

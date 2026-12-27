@@ -3,8 +3,11 @@ import { useColorScheme } from '@mui/material/styles';
 import type { Place } from '../engine/types.ts';
 import { Refusal } from '../engine/engine.ts';
 import { Pen } from '../pictures/pen.ts';
+import type { Account } from '../auth/session.ts';
 import type { Catalog } from './catalog.ts';
 import { DARK, LIGHT } from './colors.ts';
+
+export const AccountContext = createContext<Account | null>(null);
 
 export const CatalogContext = createContext<Catalog | null>(null);
 

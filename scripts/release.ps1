@@ -16,9 +16,8 @@
     start, then every 12 hours) or from the update button in the appearance menu.
 
     Release notes: -Notes or -NotesFile; without either, a draft made from the commit subjects
-    since the last "Release x" commit opens in Notepad. Only commits that touch the Rust version
-    count: the WPF one is in this repository too. Save and close it to go on; an empty file
-    publishes without notes.
+    since the last "Release x" commit opens in Notepad. Only commits that touch the desktop app
+    count. Save and close it to go on; an empty file publishes without notes.
 
     Before the first release, create the desktop app "algofun" in Next Hub and make a
     publish token for it (Next Hub: Apps -> the app -> Publish tokens).

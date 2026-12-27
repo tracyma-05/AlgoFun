@@ -1,4 +1,4 @@
-# Builds AlgoFun 2 (the Rust version, not the WPF one in src/) when a version tag is pushed and publishes it:
+# Builds the desktop app when a version tag is pushed and publishes it:
 #   - to Next.Hub as app "algofun" (win-x64; the app is Windows-only).
 #     Installed copies ask it for the latest release and offer the update (app/algofun/src/update.rs).
 #   - to a GitHub Release of this repository, with every package attached.
@@ -154,7 +154,7 @@ jobs:
       - name: Write the release notes
         run: |
           # Commit subjects since the previous release: its tag, or before tags existed, the last
-          # "Release x" commit before this one. Only the Rust version: the WPF one is in this repository too.
+          # "Release x" commit before this one. Only what is in the desktop app.
           # The same draft scripts/release.ps1 opens in Notepad.
           since="$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2> /dev/null ||
                    git log --grep='^Release ' --format=%H -1 "$GITHUB_REF_NAME^" || true)"

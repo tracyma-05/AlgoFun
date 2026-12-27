@@ -1,6 +1,6 @@
 # AlgoFun 2：用 Rust 重写
 
-AlgoFun 2 是原来 WPF 版（`src/AlgoFun`）的 Rust 重写，架构与 [Next.Calculator](https://github.com/tracyma-05/Next.Calculator)
+AlgoFun 2 是原来 WPF 版的 Rust 重写，架构与 [Next.Calculator](https://github.com/tracyma-05/Next.Calculator)
 相同：一个 Cargo workspace，算法放在不依赖界面的 crate 里，界面是一个 GPUI 应用，外观来自共享的 `next-theme`。
 
 ## 1. 问题与成功标准
@@ -20,8 +20,8 @@ WPF 版只有排序、部分数据结构、图遍历、分形和小游戏，算�
 | 类型 | 内容 |
 | --- | --- |
 | 需求（已提出） | 用 Rust 重写；对接 Next.Theme；技术架构参考 Next.Calculator；算法分类；缺少的补充进去 |
-| 假设 | 只做 Windows；界面中文；Rust 工程放在本仓库里，WPF 版先保留；Hangfire 定时任务页是框架演示，不再需要；日志页换成“打开数据和日志文件夹” |
-| 建议 | 确认新版可用后再删 `src/`、`tools/` 和 `AlgoFun.sln` |
+| 假设 | 只做 Windows；界面中文；Rust 工程放在本仓库里；Hangfire 定时任务页是框架演示，不再需要；日志页换成“打开数据和日志文件夹” |
+| 已完成 | WPF 版已删除（2026-12-27），最后的状态在 git 历史里：`git log -- src/AlgoFun` |
 
 ## 2. 分类
 

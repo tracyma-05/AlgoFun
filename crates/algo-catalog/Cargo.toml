@@ -1,0 +1,15 @@
+[package]
+name = "algo-catalog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Categories, names, complexity and explanations of every algorithm"
+
+[dev-dependencies]
+algo-classic.workspace = true
+algo-fractal.workspace = true
+algo-game.workspace = true
+algo-graph.workspace = true
+algo-structure.workspace = true

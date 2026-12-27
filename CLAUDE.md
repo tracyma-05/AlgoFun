@@ -2,9 +2,33 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Two versions live here
+
+- **AlgoFun 2 (Rust, current)**: Cargo workspace in `crates/` and `app/algofun`. New work goes here.
+- **AlgoFun 1 (WPF, kept until version 2 replaces it)**: `src/`, `tools/`, `AlgoFun.sln`. Everything below "WPF version" is about it.
+
+### Rust version
+
+```powershell
+cargo run -p algofun                 # set ALGOFUN_DATA_DIR to keep test runs away from %APPDATA%\AlgoFun
+cargo test --workspace               # the app's tests open every algorithm and paint it
+./scripts/publish-local.ps1          # release build to C:\Data\publishes\algofun
+./scripts/release.ps1                # publishes to Next Hub; only when the user asks for a release
+```
+
+- Same architecture as Next.Calculator: crates without any UI dependency, one GPUI app, colors only from `next-theme` (`Palette`, git tag in `Cargo.toml`). Design and scope: `docs/PLAN.md`.
+- Algorithms run to the end and record their steps (`algo_steps::trace::Trace` for cells and bars, `algo_steps::scene::Frame` for nodes); the UI only plays them back. Never put timing or drawing into an algorithm.
+- Colors have meanings, not values: algorithms use `algo_steps::Role`, `app/algofun/src/ui/roles.rs` maps them to colors. A test checks their contrast in light and dark.
+- To add an algorithm: implement and register it in its crate, then describe it in `algo-catalog` under the same `id`. Tests fail when one of the two is missing.
+- Self-update through Next Hub (app key `algofun`): `update.rs` does the work, `updater.rs` holds the state, `ui/update.rs` the dialog, all kept in step with Next.Calculator. A tag `vX.Y.Z` on `master` runs `.github/workflows/release.yml`. To try an update, point `ALGOFUN_UPDATE_URL` of a release build at a local manifest.
+- The UI is Chinese. Identifiers, comments and commit messages are English.
+- Page keys (play, step, seek) only work while the picture has the focus: ancestors see key events before text inputs.
+
+# WPF version
+
 ## What this is
 
-**AlgoFun** is a Windows-only **WPF desktop app** (`.NET 11`, `net11.0-windows`) for visualizing algorithms and data structures: animated sorts, interactive tree/heap/skip-list canvases, graph traversal, fractal drawing, and a few games (Puzzle, Maze, Minesweeper). It uses a Material Design shell with reflection-driven side navigation and MVVM.
+**AlgoFun 1** is a Windows-only **WPF desktop app** (`.NET 11`, `net11.0-windows`) for visualizing algorithms and data structures: animated sorts, interactive tree/heap/skip-list canvases, graph traversal, fractal drawing, and a few games (Puzzle, Maze, Minesweeper). It uses a Material Design shell with reflection-driven side navigation and MVVM.
 
 The single project is `src/AlgoFun/AlgoFun.csproj`. `tools/CycleSortTest` is a throwaway console scratchpad and is **not** part of `AlgoFun.sln` — there is no formal test project.
 

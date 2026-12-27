@@ -10,7 +10,61 @@
 
 ## :rocket: 关于
 
-**AlgoFun** 是一款基于 **WPF** 的 Windows 桌面应用，通过交互式可视化帮助学习算法与数据结构。它将动画 **排序算法**、可操作的 **数据结构** 演示、**图** 探索、**分形** 绘制以及休闲 **小游戏** 整合在同一套 Material Design 侧边导航界面中。
+**AlgoFun** 是一个 Windows 桌面应用，把算法和数据结构画出来，一步步看它们怎么工作：可以播放、暂停、后退、跳到任意一步，
+每一步都有一句话说明。
+
+2.0 用 **Rust** 和 [GPUI](https://www.gpui.rs) 重写，外观来自 [Next.Theme](https://github.com/tracyma-05/Next.Theme)。
+原来的 WPF 版仍在 `src/`，说明见[下文](#wpf-版1x)。
+
+## :sparkles: 内容
+
+共 10 类 117 个，完整清单和新增项见 [docs/PLAN.md](docs/PLAN.md)。
+
+| 类别 | 数量 | 例子 |
+| --- | --- | --- |
+| 排序 | 27 | 快速、归并、堆、希尔、基数、TimSort、双调 |
+| 查找 | 8 | 二分、插值、指数、斐波那契 |
+| 字符串 | 6 | KMP、Boyer–Moore、Rabin–Karp、Manacher |
+| 动态规划 | 9 | 背包、编辑距离、最长公共子序列、Floyd–Warshall |
+| 回溯与递归 | 5 | N 皇后、数独、马踏棋盘、汉诺塔 |
+| 数论 | 4 | 埃氏筛、欧拉筛、欧几里得、快速幂 |
+| 数据结构 | 20 | 红黑树、B+ 树、跳表、哈希表、线段树、并查集 |
+| 图与几何 | 15 | Dijkstra、Kruskal、强连通分量、最大流、凸包 |
+| 分形 | 19 | 曼德博、茱莉亚、科赫雪花、巴恩斯利蕨、牛顿分形 |
+| 游戏 | 4 | 日历拼图、迷宫、扫雷、生命游戏 |
+
+## :keyboard: 快捷键
+
+| 按键 | 作用 |
+| --- | --- |
+| Ctrl+0，Ctrl+1 … Ctrl+9 | 总览，前九个分类 |
+| Ctrl+F | 搜索算法，回车打开第一个 |
+| F1 | 显示或隐藏说明 |
+| 空格、← →、Home、End | 播放或暂停、上一步/下一步、开头、结尾（焦点在图上时） |
+| + − 0 | 放大、缩小、复位（分形和数据结构） |
+
+## :memo: 构建
+
+需要 Windows 和 [rustup](https://rustup.rs)；工具链版本写在 `rust-toolchain.toml` 里，会自动安装。
+
+```powershell
+cargo run -p algofun
+cargo test --workspace
+./scripts/publish-local.ps1
+```
+
+设置和日志在 `%APPDATA%\AlgoFun`，可以用环境变量 `ALGOFUN_DATA_DIR` 换到别处。
+
+## :arrows_counterclockwise: 更新
+
+启动 20 秒后、之后每 12 小时检查一次新版本，经你同意才安装。点标题栏的调色板按钮，可以立即检查或关掉自动检查。
+发布一个版本的步骤见 [docs/PLAN.md](docs/PLAN.md)。
+
+---
+
+# WPF 版（1.x）
+
+**AlgoFun 1** 是一款基于 **WPF** 的 Windows 桌面应用，通过交互式可视化帮助学习算法与数据结构。它将动画 **排序算法**、可操作的 **数据结构** 演示、**图** 探索、**分形** 绘制以及休闲 **小游戏** 整合在同一套 Material Design 侧边导航界面中。
 
 本项目延续了 [Lemon Platform](https://github.com/tracyma-05/LemonPlatform) 的理念——在桌面上直观呈现计算机科学概念——并在 **.NET 11** 技术栈上进行了精简与扩展。
 

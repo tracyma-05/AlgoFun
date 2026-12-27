@@ -1,0 +1,12 @@
+[package]
+name = "algo-fractal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Fractals drawn into pixel buffers"
+
+[dependencies]
+rayon.workspace = true
+tiny-skia.workspace = true

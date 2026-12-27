@@ -1,0 +1,77 @@
+use crate::{Category, Entry, Group};
+
+pub const CATEGORY: Category = Category {
+    id: "text",
+    name: "字符串",
+    summary: "在一段文本里找模式，或找回文。关键是不重复比较已经知道的字符。",
+    groups: &[
+        Group {
+            name: "模式匹配",
+            entries: &[
+                Entry {
+                    id: "text.naive",
+                    name: "朴素匹配",
+                    english: "Naive string matching",
+                    summary: "每个位置都从头比较",
+                    facts: &[("平均", "O(n)"), ("最坏", "O(n · m)"), ("额外空间", "O(1)")],
+                    how: "把模式依次对齐到文本的每个位置，从第一个字符开始比较，不同就右移一格重来。",
+                    watch: "试试文本 AAAAAAAAAAB、模式 AAAB：每个位置都快比完了才失败，这就是最坏情况。",
+                    uses: "模式很短的时候，它往往已经够快。",
+                },
+                Entry {
+                    id: "text.kmp",
+                    name: "KMP",
+                    english: "Knuth–Morris–Pratt",
+                    summary: "失配时利用已匹配的部分，不回头",
+                    facts: &[("最坏", "O(n + m)"), ("额外空间", "O(m)")],
+                    how: "先算出模式每个前缀的最长相等前后缀。失配时，已匹配的部分末尾有多长与开头相同，就保留多长，模式直接滑过去。",
+                    watch: "文本上的比较位置从不后退。每次失配看下面的表，就知道要右移几格。",
+                    uses: "流式数据：读过的字符不用再读。",
+                },
+                Entry {
+                    id: "text.boyer-moore",
+                    name: "Boyer–Moore（坏字符）",
+                    english: "Boyer–Moore, bad character rule",
+                    summary: "从右往左比，常常一次跳过好几格",
+                    facts: &[("最好", "O(n / m)"), ("最坏（只用坏字符）", "O(n · m)"), ("额外空间", "O(字符种类)")],
+                    how: "从模式的最后一个字符往前比。失配时看文本里的那个字符在模式中最后出现在哪，把它们对齐；没出现过就整个跳过。",
+                    watch: "很多文本字符从头到尾没有被看过。模式越长，跳得越远。",
+                    uses: "文本编辑器和 grep 类工具的查找。",
+                },
+                Entry {
+                    id: "text.rabin-karp",
+                    name: "Rabin–Karp",
+                    english: "Rabin–Karp",
+                    summary: "先比哈希值，相同再比字符",
+                    facts: &[("平均", "O(n + m)"), ("最坏", "O(n · m)"), ("额外空间", "O(1)")],
+                    how: "把长度为 m 的窗口看成一个数，窗口右移时减去离开的字符、加上新的字符，就能 O(1) 得到新哈希。",
+                    watch: "模数故意取得很小（101），所以有时哈希相同内容却不同：这就是冲突，必须再逐个确认。",
+                    uses: "同时查找很多个模式，或检测抄袭。",
+                },
+                Entry {
+                    id: "text.z",
+                    name: "Z 函数",
+                    english: "Z algorithm",
+                    summary: "每个位置与开头相同的长度",
+                    facts: &[("最坏", "O(n + m)"), ("额外空间", "O(n + m)")],
+                    how: "把模式、分隔符和文本连起来，对每个位置求它与整个串开头有多长相同。等于模式长度的位置就是匹配。",
+                    watch: "当前位置在盒子里时，直接抄前面算好的值，只有超出盒子的部分才需要比较。",
+                    uses: "字符串竞赛题；比 KMP 更容易想清楚。",
+                },
+            ],
+        },
+        Group {
+            name: "回文",
+            entries: &[Entry {
+                id: "text.manacher",
+                name: "Manacher",
+                english: "Manacher's algorithm",
+                summary: "线性时间找最长回文子串",
+                facts: &[("最坏", "O(n)"), ("额外空间", "O(n)")],
+                how: "在字符之间插入间隔，让奇数和偶数长度的回文统一处理。对每个中心，先利用对称位置已知的半径，再继续向外扩展。",
+                watch: "右端最远的回文内部，左右是对称的，所以很多中心一开始就有半径，不用从头扩展。",
+                uses: "求最长回文，或统计回文子串的个数。",
+            }],
+        },
+    ],
+};

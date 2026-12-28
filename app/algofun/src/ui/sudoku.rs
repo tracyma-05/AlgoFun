@@ -26,7 +26,7 @@ pub struct SudokuPage {
 
 impl SudokuPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        Self { game: Sudoku::new(0, super::fresh_seed()), level: 0, cursor: CELLS / 2, noting: false, hint: None, grid: Grid::default(), focus: cx.focus_handle().tab_index(0).tab_stop(true) }
+        Self { game: Sudoku::new(1, super::fresh_seed()), level: 1, cursor: CELLS / 2, noting: false, hint: None, grid: Grid::default(), focus: cx.focus_handle().tab_index(0).tab_stop(true) }
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {

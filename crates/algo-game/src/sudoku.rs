@@ -5,7 +5,7 @@ use algo_steps::Rng;
 pub const SIDE: usize = 9;
 pub const CELLS: usize = SIDE * SIDE;
 /// How many digits are given. Fewer may be impossible to reach without a second solution; then some more stay.
-pub const LEVELS: [(&str, usize); 3] = [("简单", 42), ("中等", 34), ("困难", 26)];
+pub const LEVELS: [(&str, usize); 4] = [("入门", 52), ("简单", 42), ("中等", 34), ("困难", 26)];
 const MAX_UNDO: usize = 500;
 
 /// 0 is an empty cell.
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn hints_lead_to_the_solution() {
-        for (level, seed) in [(0, 1), (1, 2), (2, 3), (2, 4)] {
+        for (level, seed) in [(0, 1), (1, 2), (2, 3), (3, 4)] {
             let mut game = Sudoku::new(level, seed);
             while let Some(hint) = game.hint() {
                 let digit = hint.digit.expect("nothing is wrong");
@@ -298,6 +298,17 @@ mod tests {
             let done = game.sheet.digits;
             game.set((0..CELLS).find(|at| !game.is_given(*at)).unwrap(), 0);
             assert_eq!(game.sheet.digits, done, "nothing changes after the end");
+        }
+    }
+
+    #[test]
+    fn beginners_never_have_to_try() {
+        for seed in 0..60 {
+            let mut game = Sudoku::new(0, seed);
+            while let Some(hint) = game.hint() {
+                assert!(!hint.why.contains("种可能"), "{seed}: {}", hint.why);
+                game.set(hint.at, hint.digit.unwrap());
+            }
         }
     }
 

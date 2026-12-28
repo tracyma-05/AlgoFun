@@ -48,7 +48,7 @@ impl GomokuPage {
         Self {
             game: Gomoku::default(),
             is_second: false,
-            level: 1,
+            level: 2,
             search: None,
             thought: None,
             thought_shown: false,

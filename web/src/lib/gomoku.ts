@@ -13,7 +13,7 @@ export class GomokuGame extends Store {
   /** The player has the white stones. */
   isSecond = false;
   /** Holds from the next move of the computer on. */
-  level = 1;
+  level = 2;
   isThinking = false;
   /** Behind the last move of the computer. */
   thought: GomokuThought | null = null;

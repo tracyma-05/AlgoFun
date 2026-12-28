@@ -30,7 +30,7 @@ function describe(view: SudokuView, at: number) {
 /** Sudoku to play, with the pointer or the keyboard. */
 export default function SudokuPage({ page }: PageProps<'sudoku'>) {
   const palette = usePalette();
-  const [level, setLevel] = useState(0);
+  const [level, setLevel] = useState(1);
   const [at, setAt] = useState(40);
   /** Digits are written small. */
   const [isNoting, setNoting] = useState(false);

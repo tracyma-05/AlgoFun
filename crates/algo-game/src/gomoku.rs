@@ -9,8 +9,9 @@ pub const SIDE: usize = 15;
 pub const CELLS: usize = SIDE * SIDE;
 const FIVE: usize = 5;
 
-/// How many moves the computer looks ahead.
-pub const LEVELS: [(&str, usize); 3] = [("初级", 1), ("中级", 3), ("高级", 6)];
+/// How many moves the computer looks ahead. With 0 it only completes and stops rows of four, and otherwise plays any
+/// of the moves worth trying.
+pub const LEVELS: [(&str, usize); 4] = [("入门", 0), ("初级", 1), ("中级", 3), ("高级", 6)];
 
 const DIRECTIONS: [(isize, isize); 4] = [(0, 1), (1, 0), (1, 1), (1, -1)];
 
@@ -108,6 +109,11 @@ pub fn think(game: &Gomoku, level: usize, seed: u64, cancel: &AtomicBool) -> Opt
     let mut moves = search.moves();
     let mut thought = Thought { at: *moves.first()?, considered: moves.clone(), depth: 0, positions: 0, pruned: 0 };
     let wanted = LEVELS[level.min(LEVELS.len() - 1)].1;
+    if wanted == 0 {
+        thought.at = moves[Rng::new(seed).below(moves.len())];
+        thought.considered = moves;
+        return Some(thought);
+    }
     for depth in 1..=wanted {
         // The best move of the last round goes first: the better the first one, the more is pruned.
         let Some((best, score)) = search.best_of(&moves, depth) else { break };
@@ -371,7 +377,7 @@ mod tests {
 
     #[test]
     fn an_open_three_is_stopped() {
-        for level in 1..LEVELS.len() {
+        for level in 2..LEVELS.len() {
             let three = game(&[(7, 6), (2, 2), (7, 7), (12, 11), (7, 8)]);
             let thought = think(&three, level, 0, &GO).unwrap();
             assert!([4, 5, 9, 10].map(|column| at(7, column)).contains(&thought.at), "{} {}", thought.at / SIDE, thought.at % SIDE);
@@ -390,10 +396,13 @@ mod tests {
             game
         };
         for seed in 0..2 {
-            assert_eq!(play(1, 0, seed).moves().len() % 2, 1, "black wins");
-            let as_white = play(0, 1, seed);
+            assert_eq!(play(2, 1, seed).moves().len() % 2, 1, "black wins");
+            let as_white = play(1, 2, seed);
             assert!(as_white.moves().len() % 2 == 0 || as_white.line().is_empty(), "white does not lose");
         }
+        let won = (0..40).filter(|seed| play(1, 0, *seed).moves().len() % 2 == 1).count();
+        println!("beginners win {won} of 40");
+        assert!(won >= 36, "beginners can win: {won} of 40");
     }
 
     #[test]
@@ -432,7 +441,7 @@ mod tests {
     #[test]
     fn a_cancelled_search_has_no_result() {
         let game = game(&[(7, 7), (7, 8), (8, 8)]);
-        assert_eq!(think(&game, 2, 0, &AtomicBool::new(true)), None);
+        assert_eq!(think(&game, 3, 0, &AtomicBool::new(true)), None);
     }
 
     #[test]
@@ -442,7 +451,7 @@ mod tests {
         let mut slowest = std::time::Duration::ZERO;
         while !game.is_over() {
             let start = std::time::Instant::now();
-            let thought = think(&game, 2, 1, &GO).unwrap();
+            let thought = think(&game, 3, 1, &GO).unwrap();
             slowest = slowest.max(start.elapsed());
             println!("{} {:?} depth {} positions {} pruned {}", game.moves().len(), start.elapsed(), thought.depth, thought.positions, thought.pruned);
             game.play(thought.at);

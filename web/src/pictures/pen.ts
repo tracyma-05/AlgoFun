@@ -57,6 +57,14 @@ export class Pen {
     c.fill();
   }
 
+  disc(x: number, y: number, radius: number, color: string) {
+    const c = this.context;
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, radius, 0, 2 * Math.PI);
+    c.fill();
+  }
+
   /** The line is inside the rectangle. */
   outline({ x, y, w, h }: Rect, color: string, width: number, radius = 0) {
     const c = this.context;

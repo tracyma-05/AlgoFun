@@ -23,6 +23,10 @@ const PAGES: { [K in Page['kind']]: ComponentType<PageProps<K>> } = {
   mines: lazy(() => import('./MinesPage.tsx')),
   life: lazy(() => import('./LifePage.tsx')),
   calendar: lazy(() => import('./CalendarPage.tsx')),
+  lights: lazy(() => import('./LightsPage.tsx')),
+  sudoku: lazy(() => import('./SudokuPage.tsx')),
+  guess: lazy(() => import('./GuessPage.tsx')),
+  gomoku: lazy(() => import('./GomokuPage.tsx')),
 };
 
 /** These keep their data from one algorithm to the next, to compare them. */

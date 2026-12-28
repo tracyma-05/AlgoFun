@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Rules and solvers of the games: maze, minesweeper, calendar puzzle, game of life"
+description = "Rules and solvers of the games: puzzles, five in a row, maze, game of life"
 
 [dependencies]
 algo-steps.workspace = true

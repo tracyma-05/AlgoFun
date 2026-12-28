@@ -2,13 +2,17 @@
 
 use super::calendar::CalendarPage;
 use super::fractal::FractalPage;
+use super::gomoku::GomokuPage;
 use super::graph::GraphPage;
+use super::guess::GuessPage;
 use super::guide::{GUIDE_W, guide};
 use super::life::LifePage;
+use super::lights::LightsPage;
 use super::maze::MazePage;
 use super::mines::MinesPage;
 use super::plane::PlanePage;
 use super::structure::StructurePage;
+use super::sudoku::SudokuPage;
 use super::trace::{MethodPage, SortPage};
 use super::{KeyboardExt, Outline, TipExt, icon, icon_button};
 use crate::app::AlgoFun;
@@ -77,6 +81,10 @@ enum Page {
     Maze(Entity<MazePage>),
     Mines(Entity<MinesPage>),
     Calendar(Entity<CalendarPage>),
+    Lights(Entity<LightsPage>),
+    Sudoku(Entity<SudokuPage>),
+    Guess(Entity<GuessPage>),
+    Gomoku(Entity<GomokuPage>),
     Life(Entity<LifePage>),
 }
 
@@ -224,6 +232,10 @@ impl MainView {
             "game.maze" => Page::Maze(cx.new(|cx| MazePage::new(app, cx))),
             "game.mines" => Page::Mines(cx.new(MinesPage::new)),
             "game.calendar" => Page::Calendar(cx.new(CalendarPage::new)),
+            "game.lights" => Page::Lights(cx.new(LightsPage::new)),
+            "game.sudoku" => Page::Sudoku(cx.new(SudokuPage::new)),
+            "game.guess" => Page::Guess(cx.new(GuessPage::new)),
+            "game.gomoku" => Page::Gomoku(cx.new(GomokuPage::new)),
             "game.life" => Page::Life(cx.new(LifePage::new)),
             _ if algo_classic::sort::ids().any(|sort| sort == id) => match &self.page {
                 Page::Sort(page) => {
@@ -282,6 +294,10 @@ impl MainView {
             Page::Maze(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
             Page::Mines(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
             Page::Calendar(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
+            Page::Lights(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
+            Page::Sudoku(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
+            Page::Guess(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
+            Page::Gomoku(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
             Page::Life(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
         }
     }
@@ -298,6 +314,10 @@ impl MainView {
             Page::Maze(page) => page.clone().into_any_element(),
             Page::Mines(page) => page.clone().into_any_element(),
             Page::Calendar(page) => page.clone().into_any_element(),
+            Page::Lights(page) => page.clone().into_any_element(),
+            Page::Sudoku(page) => page.clone().into_any_element(),
+            Page::Guess(page) => page.clone().into_any_element(),
+            Page::Gomoku(page) => page.clone().into_any_element(),
             Page::Life(page) => page.clone().into_any_element(),
         }
     }

@@ -62,7 +62,11 @@ export type Page =
   | { kind: 'maze'; shapes: readonly string[]; makings: readonly (readonly [string, string])[]; solvings: readonly string[]; minSize: number; maxSize: number }
   | { kind: 'mines'; minSide: number; maxSide: number }
   | { kind: 'life'; patterns: readonly string[] }
-  | { kind: 'calendar' };
+  | { kind: 'calendar' }
+  | { kind: 'lights'; minSide: number; maxSide: number }
+  | { kind: 'sudoku'; levels: readonly string[] }
+  | { kind: 'guess'; maxTurns: number; codes: number }
+  | { kind: 'gomoku'; side: number; levels: readonly string[] };
 
 export type PageOf<K extends Page['kind']> = Extract<Page, { kind: K }>;
 
@@ -201,6 +205,64 @@ export type CalendarAct =
   | { do: 'rotate' | 'flip'; piece: number }
   | { do: 'show'; pieces: readonly Lying[] };
 
+export interface LightsView {
+  side: number;
+  /** `1` is lit; row after row. */
+  lamps: string;
+  presses: number;
+  done: boolean;
+  /** The fewest lamps that have to be pressed from here. */
+  solution: readonly number[];
+}
+
+export type LightsAct = { do: 'look' | 'restart' } | { do: 'press'; at: number };
+
+export interface SudokuView {
+  /** 0 is an empty cell. */
+  digits: readonly number[];
+  given: readonly boolean[];
+  clashes: readonly boolean[];
+  /** Bit `d` for a note of digit `d`. */
+  notes: readonly number[];
+  blanks: number;
+  solved: boolean;
+  canUndo: boolean;
+  /** The step that was just done, or the digit that is wrong. */
+  hint: { at: number; wrong: boolean; why: string } | null;
+}
+
+export type SudokuAct = { do: 'look' | 'undo' | 'clear' | 'solve' | 'hint' } | { do: 'set' | 'note'; at: number; digit: number };
+
+export interface GuessView {
+  turns: readonly { guess: string; right: number; moved: number; left: number }[];
+  /** How many codes fit all answers. */
+  left: number;
+  state: 'playing' | 'won' | 'lost';
+  /** Only told when it is over. */
+  secret: string | null;
+  /** What the computer guesses, and the answers that are possible. */
+  next: string | null;
+  answers: readonly (readonly [right: number, moved: number])[];
+  advice: string | null;
+}
+
+export type GuessAct = { do: 'look' | 'undo' | 'advise' } | { do: 'guess'; code: string } | { do: 'answer'; right: number; moved: number };
+
+export interface GomokuView {
+  /** The stones that won. */
+  line: readonly number[];
+  over: boolean;
+}
+
+export interface GomokuThought {
+  at: number;
+  /** The moves that were compared. */
+  considered: readonly number[];
+  depth: number;
+  positions: number;
+  pruned: number;
+}
+
 /** Each call with what it takes and what it answers. */
 export interface Calls {
   catalog: [object, readonly Category[]];
@@ -232,6 +294,14 @@ export interface Calls {
   calendar: [{ withWeek: boolean; date: Day }, number];
   calendarDo: [{ calendar: number; act: CalendarAct }, CalendarView];
   calendarSolve: [{ withWeek: boolean; date: Day; pieces: readonly Lying[]; limit: number }, readonly (readonly Lying[])[]];
+  lights: [{ side: number; seed: number }, number];
+  lightsDo: [{ lights: number; act: LightsAct }, LightsView];
+  sudoku: [{ level: number; seed: number }, number];
+  sudokuDo: [{ sudoku: number; act: SudokuAct }, SudokuView];
+  guess: [{ computer: boolean; seed: number }, number];
+  guessDo: [{ guess: number; act: GuessAct }, GuessView];
+  gomoku: [{ moves: readonly number[] }, GomokuView];
+  gomokuThink: [{ moves: readonly number[]; level: number; seed: number }, GomokuThought];
 }
 
 export type CallName = keyof Calls;

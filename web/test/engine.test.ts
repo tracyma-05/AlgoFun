@@ -74,6 +74,38 @@ function open(id: string) {
       assert.deepEqual([view.labels.length, view.owners.length, view.marks.length, view.forms.length], [64, 64, 3, 10]);
       return void engine.call('close', { handle: calendar });
     }
+    case 'lights': {
+      const lights = engine.call('lights', { side: page.maxSide, seed: 1 });
+      let view = engine.call('lightsDo', { lights, act: { do: 'look' } });
+      assert.equal(view.lamps.length, page.maxSide ** 2);
+      for (const at of view.solution) view = engine.call('lightsDo', { lights, act: { do: 'press', at } });
+      assert.ok(view.done);
+      return void engine.call('close', { handle: lights });
+    }
+    case 'sudoku': {
+      const sudoku = engine.call('sudoku', { level: page.levels.length - 1, seed: 1 });
+      const before = engine.call('sudokuDo', { sudoku, act: { do: 'look' } });
+      const { hint, digits, canUndo } = engine.call('sudokuDo', { sudoku, act: { do: 'hint' } });
+      assert.ok(hint && !hint.wrong && canUndo && before.digits[hint.at] === 0 && digits[hint.at] > 0);
+      assert.deepEqual([before.given.length, before.clashes.length, before.notes.length], [81, 81, 81]);
+      return void engine.call('close', { handle: sudoku });
+    }
+    case 'guess': {
+      const guess = engine.call('guess', { computer: true, seed: 1 });
+      let view = engine.call('guessDo', { guess, act: { do: 'look' } });
+      assert.equal(view.left, page.codes);
+      while (view.state === 'playing') {
+        const [right, moved] = view.answers[0];
+        view = engine.call('guessDo', { guess, act: { do: 'answer', right, moved } });
+      }
+      assert.ok(view.turns.length < page.maxTurns);
+      return void engine.call('close', { handle: guess });
+    }
+    case 'gomoku': {
+      assert.deepEqual(engine.call('gomoku', { moves: [] }), { line: [], over: false });
+      const thought = engine.call('gomokuThink', { moves: [112, 113, 127], level: page.levels.length - 1, seed: 1 });
+      return assert.ok(thought.at < page.side ** 2 && thought.considered.includes(thought.at) && thought.depth > 0);
+    }
   }
 }
 
@@ -85,7 +117,7 @@ test('every algorithm of the catalog opens', () => {
 });
 
 test('what is closed is freed', () => {
-  const ids = ['sort.bubble', 'structure.avl', 'graph.dijkstra', 'fractal.mandelbrot', 'game.maze'];
+  const ids = ['sort.bubble', 'structure.avl', 'graph.dijkstra', 'fractal.mandelbrot', 'game.maze', 'game.lights', 'game.sudoku', 'game.guess'];
   ids.forEach(open);
   const before = engine.memory;
   for (let i = 0; i < 40; i++) ids.forEach(open);

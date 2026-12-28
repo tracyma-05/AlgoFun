@@ -20,6 +20,15 @@ export function Toolbar({ children, onSubmit }: { children: ReactNode; onSubmit?
 
 export const Buttons = ({ children }: { children: ReactNode }) => <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>{children}</Box>;
 
+/** The buttons below a board. */
+export const Pad = ({ label, children }: { label: string; children: ReactNode }) => (
+  <Box role="group" aria-label={label} sx={{ flex: 'none', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 0.75, minHeight: 53, px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>{children}</Box>
+);
+
+export const PadButton = ({ children, onClick, isFaded, isOn }: { children: ReactNode; onClick(): void; isFaded?: boolean; isOn?: boolean }) => (
+  <Button color={isOn ? 'primary' : 'inherit'} variant={isOn ? 'contained' : 'outlined'} aria-pressed={isOn} onClick={onClick} sx={{ minWidth: 40, px: 1, opacity: isFaded ? 0.45 : 1 }}>{children}</Button>
+);
+
 export const Hint = ({ children }: { children: ReactNode }) => <Typography variant="caption" color="textSecondary">{children}</Typography>;
 
 export const Problem = ({ children }: { children: string | null }) => children && <Alert severity="error" sx={{ py: 0 }}>{children}</Alert>;

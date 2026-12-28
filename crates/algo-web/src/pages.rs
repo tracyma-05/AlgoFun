@@ -46,6 +46,10 @@ pub enum Page {
     Mines { min_side: usize, max_side: usize },
     Life { patterns: Vec<&'static str> },
     Calendar,
+    Lights { min_side: usize, max_side: usize },
+    Sudoku { levels: Vec<&'static str> },
+    Guess { max_turns: usize, codes: usize },
+    Gomoku { side: usize, levels: Vec<&'static str> },
 }
 
 #[derive(Serialize)]
@@ -131,7 +135,7 @@ pub fn page(id: &str) -> Option<Page> {
             max_zoom: f.max_zoom(),
         });
     }
-    use algo_game::{life, maze, mines};
+    use algo_game::{gomoku, guess, life, lights, maze, mines, sudoku};
     match id {
         "game.maze" => Some(Page::Maze {
             shapes: maze::Shape::ALL.iter().map(|s| s.1).collect(),
@@ -143,6 +147,10 @@ pub fn page(id: &str) -> Option<Page> {
         "game.mines" => Some(Page::Mines { min_side: mines::MIN_SIDE, max_side: mines::MAX_SIDE }),
         "game.life" => Some(Page::Life { patterns: life::PATTERNS.iter().map(|p| p.label).collect() }),
         "game.calendar" => Some(Page::Calendar),
+        "game.lights" => Some(Page::Lights { min_side: lights::MIN_SIDE, max_side: lights::MAX_SIDE }),
+        "game.sudoku" => Some(Page::Sudoku { levels: sudoku::LEVELS.iter().map(|l| l.0).collect() }),
+        "game.guess" => Some(Page::Guess { max_turns: guess::MAX_TURNS, codes: guess::count() }),
+        "game.gomoku" => Some(Page::Gomoku { side: gomoku::SIDE, levels: gomoku::LEVELS.iter().map(|l| l.0).collect() }),
         _ => None,
     }
 }

@@ -1,13 +1,16 @@
 //! Takes the calls and keeps what lives longer than one of them.
 
 use crate::films::{Film, Opened, World};
-use crate::games::{self, Calendar, CalendarAct, Day, LifeAct, Lying, MinesAct};
+use crate::games::{self, Calendar, CalendarAct, Day, GuessAct, LifeAct, LightsAct, Lying, MinesAct, SudokuAct};
 use crate::pages;
 use algo_classic::{method, sort};
 use algo_fractal::{Canvas, View};
+use algo_game::guess::Guessing;
 use algo_game::life::Life;
+use algo_game::lights::Lights;
 use algo_game::maze::{self, Maze};
 use algo_game::mines::Mines;
+use algo_game::sudoku::Sudoku;
 use algo_graph::{Graph, plane};
 use algo_structure::Structure;
 use serde::{Deserialize, Serialize};
@@ -50,6 +53,15 @@ enum Call {
     Calendar { with_week: bool, date: Day },
     CalendarDo { calendar: u32, act: CalendarAct },
     CalendarSolve { with_week: bool, date: Day, pieces: Vec<Lying>, limit: usize },
+    Lights { side: usize, seed: u32 },
+    LightsDo { lights: u32, act: LightsAct },
+    Sudoku { level: usize, seed: u32 },
+    SudokuDo { sudoku: u32, act: SudokuAct },
+    Guess { computer: bool, seed: u32 },
+    GuessDo { guess: u32, act: GuessAct },
+    /// The page keeps the moves.
+    Gomoku { moves: Vec<usize> },
+    GomokuThink { moves: Vec<usize>, level: usize, seed: u32 },
 }
 
 #[derive(Deserialize)]
@@ -72,6 +84,9 @@ enum Thing {
     Life(Life),
     Mines(Mines),
     Calendar(Calendar),
+    Lights(Lights),
+    Sudoku(Box<Sudoku>),
+    Guess(Guessing),
 }
 
 #[derive(Default)]
@@ -251,6 +266,14 @@ impl Session {
             }
             Call::CalendarDo { calendar, act } => json(thing!(self, Calendar, calendar)?.act(act)?),
             Call::CalendarSolve { with_week, date, pieces, limit } => json(games::solve(with_week, date, &pieces, limit)?),
+            Call::Lights { side, seed } => json(self.keep(Thing::Lights(Lights::new(side, seed.into())))),
+            Call::LightsDo { lights, act } => json(games::lights(thing!(self, Lights, lights)?, act)),
+            Call::Sudoku { level, seed } => json(self.keep(Thing::Sudoku(Box::new(Sudoku::new(level, seed.into()))))),
+            Call::SudokuDo { sudoku, act } => json(games::sudoku(thing!(self, Sudoku, sudoku)?, act)),
+            Call::Guess { computer, seed } => json(self.keep(Thing::Guess(Guessing::new(computer, seed.into())))),
+            Call::GuessDo { guess, act } => json(games::guess(thing!(self, Guess, guess)?, act)?),
+            Call::Gomoku { moves } => json(games::gomoku(&moves)?),
+            Call::GomokuThink { moves, level, seed } => json(games::gomoku_think(&moves, level, seed)?),
         }
     }
 
@@ -424,6 +447,56 @@ mod tests {
         assert_eq!((&view["state"], view["fields"].as_str().unwrap().as_bytes()[40]), (&json!("playing"), b'0'));
         assert!(!view["fields"].as_str().unwrap().contains('*'), "mines are not told before the end");
         assert!(s.ask(json!({"call": "minesDo", "mines": mines, "act": {"do": "open", "at": 81}})).is_err());
+    }
+
+    #[test]
+    fn puzzles_are_played_with_help() {
+        let mut s = Session::default();
+        let lights = s.ask(json!({"call": "lights", "side": 5, "seed": 3})).unwrap();
+        let mut view = s.ask(json!({"call": "lightsDo", "lights": lights, "act": {"do": "look"}})).unwrap();
+        while let Some(at) = view["solution"].get(0).cloned() {
+            view = s.ask(json!({"call": "lightsDo", "lights": lights, "act": {"do": "press", "at": at}})).unwrap();
+        }
+        assert_eq!((&view["done"], &view["lamps"]), (&json!(true), &json!("0".repeat(25))));
+
+        let sudoku = s.ask(json!({"call": "sudoku", "level": 2, "seed": 3})).unwrap();
+        let mut act = |act: Value| s.ask(json!({"call": "sudokuDo", "sudoku": sudoku, "act": act})).unwrap();
+        let before = act(json!({"do": "look"}));
+        let hinted = act(json!({"do": "hint"}));
+        let at = hinted["hint"]["at"].as_u64().unwrap() as usize;
+        assert!(before["digits"][at] == 0 && hinted["digits"][at] != 0 && hinted["canUndo"] == true);
+        act(json!({"do": "set", "at": 500, "digit": 3}));
+        assert_eq!(act(json!({"do": "undo"}))["digits"], before["digits"]);
+        assert_eq!(act(json!({"do": "solve"}))["solved"], true);
+    }
+
+    #[test]
+    fn codes_are_guessed_by_both_sides() {
+        let mut s = Session::default();
+        let mine = s.ask(json!({"call": "guess", "computer": false, "seed": 3})).unwrap();
+        let mut act = |act: Value| s.ask(json!({"call": "guessDo", "guess": mine, "act": act}));
+        assert!(act(json!({"do": "guess", "code": "1123"})).is_err());
+        let mut view = act(json!({"do": "look"})).unwrap();
+        while view["state"] == "playing" {
+            assert!(view["secret"].is_null() && view["next"].is_null());
+            let advice = act(json!({"do": "advise"})).unwrap()["advice"].clone();
+            view = act(json!({"do": "guess", "code": advice})).unwrap();
+        }
+        assert_eq!((&view["state"], &view["secret"]), (&json!("won"), &view["turns"].as_array().unwrap().last().unwrap()["guess"]));
+
+        let other = s.ask(json!({"call": "guess", "computer": true, "seed": 3})).unwrap();
+        let view = s.ask(json!({"call": "guessDo", "guess": other, "act": {"do": "answer", "right": 4, "moved": 0}})).unwrap();
+        assert_eq!((&view["state"], &view["next"], &view["answers"]), (&json!("won"), &json!(null), &json!([])));
+    }
+
+    #[test]
+    fn the_computer_answers_in_five_in_a_row() {
+        let mut s = Session::default();
+        let moves = json!([112, 0, 113, 1, 114, 2, 115]);
+        let thought = s.ask(json!({"call": "gomokuThink", "moves": moves, "level": 1, "seed": 0})).unwrap();
+        assert!(thought["at"] == 111 || thought["at"] == 116, "{thought}");
+        assert_eq!(s.ask(json!({"call": "gomoku", "moves": [112, 0, 113, 1, 114, 2, 115, 3, 116]})).unwrap(), json!({"line": [112, 113, 114, 115, 116], "over": true}));
+        assert!(s.ask(json!({"call": "gomoku", "moves": [5, 5]})).is_err());
     }
 
     #[test]

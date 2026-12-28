@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Category, Entry } from '../src/engine/types.ts';
 import { covered, daysIn, weekdayOf } from '../src/lib/board.ts';
+import { cellAt, fitGrid, moved, squareAt } from '../src/lib/grid.ts';
 import { Catalog, countOf, pathOf } from '../src/lib/catalog.ts';
 import { times } from '../src/lib/format.ts';
 
@@ -46,4 +47,15 @@ test('a piece does not stick out of the board', () => {
   assert.equal(covered(form, 7, 0), null);
   assert.equal(covered(form, 0, 7), null);
   assert.equal(covered(form, -1, 0), null);
+});
+
+test('squares of a board are found where they are painted, and arrows stay on it', () => {
+  const grid = fitGrid({ width: 500, height: 380 }, 9, 60);
+  for (let at = 0; at < 81; at++) {
+    const { x, y, w, h } = squareAt(grid, at);
+    assert.equal(cellAt(grid, [x + w / 2, y + h / 2]), at);
+  }
+  assert.equal(cellAt(grid, [1, 1]), null);
+  assert.deepEqual(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'x'].map((key) => moved(0, key, 5)), [0, 1, 0, 5, null]);
+  assert.deepEqual(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map((key) => moved(24, key, 5)), [23, 24, 19, 24]);
 });

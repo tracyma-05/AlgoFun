@@ -1,8 +1,12 @@
 //! The games that are played by hand: what the page can do in them, and what it sees.
 
 use algo_game::calendar::{self, Date, Form, Kind, Placed, Puzzle, SIDE};
+use algo_game::gomoku::{self, Gomoku};
+use algo_game::guess::{self, Answer, Code, Guessing};
 use algo_game::life::{Life, PATTERNS};
+use algo_game::lights::Lights;
 use algo_game::mines::{Cover, Mines, State};
+use algo_game::sudoku::{self, Sudoku};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::AtomicBool;
 
@@ -247,4 +251,189 @@ pub fn solve(with_week: bool, date: Day, pieces: &[Lying], limit: usize) -> Resu
     }
     let found = calendar::solve(&puzzle, limit, &AtomicBool::new(false));
     Ok(found.iter().map(|solution| solution.iter().map(Lying::from).collect()).collect())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum LightsAct {
+    Look,
+    Press { at: usize },
+    Restart,
+}
+
+#[derive(Serialize)]
+pub struct LightsView {
+    side: usize,
+    /// `1` is lit; row after row.
+    lamps: String,
+    presses: usize,
+    done: bool,
+    /// The fewest lamps that have to be pressed from here.
+    solution: Vec<usize>,
+}
+
+pub fn lights(game: &mut Lights, act: LightsAct) -> LightsView {
+    match act {
+        LightsAct::Look => {}
+        LightsAct::Press { at } => game.press(at),
+        LightsAct::Restart => game.restart(),
+    }
+    let lamps = (0..game.lamps()).map(|at| if game.is_lit(at) { '1' } else { '0' }).collect();
+    LightsView { side: game.side, lamps, presses: game.presses, done: game.is_done(), solution: game.solution() }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum SudokuAct {
+    Look,
+    /// 0 empties the cell.
+    Set { at: usize, digit: u8 },
+    Note { at: usize, digit: u8 },
+    Undo,
+    Clear,
+    Solve,
+    /// Does the next step, unless a wrong digit is in the way.
+    Hint,
+}
+
+#[derive(Serialize)]
+pub struct SudokuView {
+    /// 0 is an empty cell.
+    digits: Vec<u8>,
+    given: Vec<bool>,
+    clashes: Vec<bool>,
+    /// Bit `d` for a note of digit `d`.
+    notes: Vec<u16>,
+    blanks: usize,
+    solved: bool,
+    #[serde(rename = "canUndo")]
+    can_undo: bool,
+    hint: Option<SudokuHint>,
+}
+
+#[derive(Serialize)]
+struct SudokuHint {
+    at: usize,
+    wrong: bool,
+    why: String,
+}
+
+pub fn sudoku(game: &mut Sudoku, act: SudokuAct) -> SudokuView {
+    let mut hint = None;
+    match act {
+        SudokuAct::Look => {}
+        SudokuAct::Set { at, digit } => game.set(at, digit),
+        SudokuAct::Note { at, digit } => game.toggle_note(at, digit),
+        SudokuAct::Undo => game.undo(),
+        SudokuAct::Clear => game.clear(),
+        SudokuAct::Solve => game.solve(),
+        SudokuAct::Hint => {
+            hint = game.hint().map(|hint| {
+                if let Some(digit) = hint.digit {
+                    game.set(hint.at, digit);
+                }
+                SudokuHint { at: hint.at, wrong: hint.digit.is_none(), why: hint.why }
+            });
+        }
+    }
+    let cells = || 0..sudoku::CELLS;
+    SudokuView {
+        digits: cells().map(|at| game.digit(at)).collect(),
+        given: cells().map(|at| game.is_given(at)).collect(),
+        clashes: cells().map(|at| game.clashes(at)).collect(),
+        notes: cells().map(|at| game.notes(at)).collect(),
+        blanks: game.blanks(),
+        solved: game.is_solved(),
+        can_undo: game.can_undo(),
+        hint,
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum GuessAct {
+    Look,
+    /// The player guesses.
+    Guess { code: String },
+    /// The player answers the computer.
+    Answer { right: u8, moved: u8 },
+    Undo,
+    /// Tells the best guess for the player.
+    Advise,
+}
+
+#[derive(Serialize)]
+struct GuessTurn {
+    guess: String,
+    right: u8,
+    moved: u8,
+    left: usize,
+}
+
+#[derive(Serialize)]
+pub struct GuessView {
+    turns: Vec<GuessTurn>,
+    left: usize,
+    state: &'static str,
+    /// Only told when it is over.
+    secret: Option<String>,
+    /// What the computer guesses, and the answers that are possible.
+    next: Option<String>,
+    answers: Vec<(u8, u8)>,
+    advice: Option<String>,
+}
+
+pub fn guess(game: &mut Guessing, act: GuessAct) -> Result<GuessView, String> {
+    let mut advice = None;
+    match act {
+        GuessAct::Look => {}
+        GuessAct::Guess { code } => game.guess(Code::parse(&code)?),
+        GuessAct::Answer { right, moved } => game.answer(Answer { right, moved }),
+        GuessAct::Undo => game.undo(),
+        GuessAct::Advise => advice = Some(game.best_guess().to_string()),
+    }
+    Ok(GuessView {
+        turns: game.turns().iter().map(|t| GuessTurn { guess: t.guess.to_string(), right: t.answer.right, moved: t.answer.moved, left: t.left }).collect(),
+        left: game.left(),
+        state: match game.state() {
+            guess::State::Playing => "playing",
+            guess::State::Won => "won",
+            guess::State::Lost => "lost",
+        },
+        secret: game.secret().map(|c| c.to_string()),
+        next: game.next().map(|c| c.to_string()),
+        answers: game.answers().iter().map(|a| (a.right, a.moved)).collect(),
+        advice,
+    })
+}
+
+#[derive(Serialize)]
+pub struct GomokuView {
+    /// The stones that won.
+    line: Vec<usize>,
+    over: bool,
+}
+
+#[derive(Serialize)]
+pub struct GomokuThought {
+    at: usize,
+    considered: Vec<usize>,
+    depth: usize,
+    positions: u64,
+    pruned: u64,
+}
+
+fn game_of(moves: &[usize]) -> Result<Gomoku, String> {
+    Gomoku::from_moves(moves).ok_or("不能下在这里".to_string())
+}
+
+pub fn gomoku(moves: &[usize]) -> Result<GomokuView, String> {
+    let game = game_of(moves)?;
+    Ok(GomokuView { line: game.line().to_vec(), over: game.is_over() })
+}
+
+/// Takes a while: call it in a worker, which can be ended.
+pub fn gomoku_think(moves: &[usize], level: usize, seed: u32) -> Result<GomokuThought, String> {
+    let thought = gomoku::think(&game_of(moves)?, level, seed.into(), &AtomicBool::new(false)).ok_or("这一局已经结束")?;
+    Ok(GomokuThought { at: thought.at, considered: thought.considered, depth: thought.depth, positions: thought.positions, pruned: thought.pruned })
 }

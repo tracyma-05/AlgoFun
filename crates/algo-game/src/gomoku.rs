@@ -12,6 +12,7 @@ const FIVE: usize = 5;
 /// How many moves the computer looks ahead. With 0 it only completes and stops rows of four, and otherwise plays any
 /// of the moves worth trying.
 pub const LEVELS: [(&str, usize); 4] = [("入门", 0), ("初级", 1), ("中级", 3), ("高级", 6)];
+pub const DEFAULT_LEVEL: usize = 0;
 
 const DIRECTIONS: [(isize, isize); 4] = [(0, 1), (1, 0), (1, 1), (1, -1)];
 

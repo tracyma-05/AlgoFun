@@ -14,12 +14,13 @@ import { usePalette } from '../lib/hooks.ts';
 import type { Pen } from '../pictures/pen.ts';
 import type { PageProps } from './props.ts';
 
-const SIDE = 9;
-const LARGEST_CELL = 60;
-const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-const HELP = '选一格再填数字。键盘：方向键移动，1–9 填写，退格擦掉，M 笔记，H 提示，U 撤销，N 新的一局';
+const LARGEST_CELL = 100;
+const LARGEST_BOARD = 540;
+const help = (side: number) => `每行、每列、每宫都是 1–${side}。键盘：方向键移动，1–${side} 填写，退格擦掉，M 笔记，H 提示，U 撤销，N 新的一局`;
 
-const noted = (view: SudokuView, at: number) => DIGITS.filter((digit) => (view.notes[at] >> digit) & 1);
+const digitsOf = ({ side }: SudokuView) => Array.from({ length: side }, (_, i) => i + 1);
+
+const noted = (view: SudokuView, at: number) => digitsOf(view).filter((digit) => (view.notes[at] >> digit) & 1);
 
 function describe(view: SudokuView, at: number) {
   const digit = view.digits[at];
@@ -30,8 +31,8 @@ function describe(view: SudokuView, at: number) {
 /** Sudoku to play, with the pointer or the keyboard. */
 export default function SudokuPage({ page }: PageProps<'sudoku'>) {
   const palette = usePalette();
-  const [level, setLevel] = useState(1);
-  const [at, setAt] = useState(40);
+  const [level, setLevel] = useState(page.level);
+  const [cursor, setAt] = useState(40);
   /** Digits are written small. */
   const [isNoting, setNoting] = useState(false);
   const grid = useRef(NO_GRID);
@@ -40,6 +41,10 @@ export default function SudokuPage({ page }: PageProps<'sudoku'>) {
     (sudoku, act) => call('sudokuDo', { sudoku, act }),
     { do: 'look' },
   );
+
+  const side = view?.side ?? 9;
+  /** The board may have become smaller. */
+  const at = Math.min(cursor, side * side - 1);
 
   /** The same digit again takes it away. */
   const write = (digit: number) => {
@@ -59,7 +64,7 @@ export default function SudokuPage({ page }: PageProps<'sudoku'>) {
     second() {},
   });
   const onKey = (key: string) => {
-    const to = moved(at, key, SIDE);
+    const to = moved(at, key, side);
     if (to !== null) setAt(to);
     else if (/^\d$/.test(key)) write(Number(key));
     else if (key === 'Backspace' || key === 'Delete') write(0);
@@ -72,7 +77,7 @@ export default function SudokuPage({ page }: PageProps<'sudoku'>) {
   };
 
   const hint = view?.hint;
-  const [tone, text]: [Tone, string] = view?.solved ? ['done', '全部填对了'] : hint ? [hint.wrong ? 'problem' : 'step', hint.why] : ['step', HELP];
+  const [tone, text]: [Tone, string] = view?.solved ? ['done', '全部填对了'] : hint ? [hint.wrong ? 'problem' : 'step', hint.why] : ['step', help(side)];
   return (
     <>
       <Toolbar>
@@ -94,20 +99,20 @@ export default function SudokuPage({ page }: PageProps<'sudoku'>) {
         </Buttons>
       </Toolbar>
       <Stage
-        about={`数独，${placeName(at, SIDE)}，${view ? describe(view, at) : '空格'}`}
+        about={`数独，${placeName(at, side)}，${view ? describe(view, at) : '空格'}`}
         onKey={onKey}
         touches={touches}
         touchAction="pan-y"
         height="min(70dvh, 100vw)"
         paint={(pen) => {
           if (!view) return;
-          grid.current = fitGrid(pen, SIDE, LARGEST_CELL);
+          grid.current = fitGrid(pen, side, Math.min(LARGEST_CELL, LARGEST_BOARD / side));
           paint(pen, view, grid.current, at, palette);
         }}
       />
       <Pad label="填写">
-        {DIGITS.map((digit) => (
-          <PadButton key={digit} isFaded={view?.digits.filter((d) => d === digit).length === SIDE} onClick={() => write(digit)}>{digit}</PadButton>
+        {view && digitsOf(view).map((digit) => (
+          <PadButton key={digit} isFaded={view.digits.filter((d) => d === digit).length === side} onClick={() => write(digit)}>{digit}</PadButton>
         ))}
         <PadButton onClick={() => write(0)}>擦掉</PadButton>
         <PadButton isOn={isNoting} onClick={() => setNoting(!isNoting)}>笔记</PadButton>
@@ -119,18 +124,22 @@ export default function SudokuPage({ page }: PageProps<'sudoku'>) {
 
 function paint(pen: Pen, view: SudokuView, grid: Grid, cursor: number, p: Palette) {
   const { cell } = grid;
+  const { side, block } = view;
   const fail = roleColor('fail', p.dark);
   const chosen = view.digits[cursor];
   view.digits.forEach((digit, at) => {
     const place = squareAt(grid, at);
-    const isNear = Math.floor(at / SIDE) === Math.floor(cursor / SIDE) || at % SIDE === cursor % SIDE;
+    const isNear = Math.floor(at / side) === Math.floor(cursor / side) || at % side === cursor % side;
     const ground = view.clashes[at] ? tint(p.surface, fail, 0.2) : digit > 0 && digit === chosen ? tint(p.surface, p.accent, 0.25) : isNear ? p.surfaceAlt : p.surface;
     pen.fill(place, ground);
     pen.outline(place, p.borderStrong, 0.5);
     const [x, y] = [place.x + cell / 2, place.y + cell / 2];
     if (digit > 0) pen.text(String(digit), x, y, cell * 0.55, view.given[at] ? p.text : view.clashes[at] ? fail : roleColor('low', p.dark));
-    else noted(view, at).forEach((d) => pen.text(String(d), place.x + (cell * (((d - 1) % 3) * 2 + 1)) / 6, place.y + (cell * (Math.floor((d - 1) / 3) * 2 + 1)) / 6, cell * 0.26, p.muted));
+    else noted(view, at).forEach((d) => pen.text(String(d), place.x + (cell * (((d - 1) % block) * 2 + 1)) / (2 * block), place.y + (cell * (Math.floor((d - 1) / block) * 2 + 1)) / (2 * block), cell * 0.26, p.muted));
   });
-  for (const corner of [0, 3, 6, 27, 30, 33, 54, 57, 60]) pen.outline({ ...squareAt(grid, corner), w: cell * 3, h: cell * 3 }, p.text, 1.5);
+  for (let i = 0; i < side; i++) {
+    const corner = (Math.floor(i / block) * side + (i % block)) * block;
+    pen.outline({ ...squareAt(grid, corner), w: cell * block, h: cell * block }, p.text, 1.5);
+  }
   pen.outline(squareAt(grid, cursor), view.hint ? roleColor('active', p.dark) : p.accent, 3, 2);
 }

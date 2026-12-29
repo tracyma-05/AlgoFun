@@ -1,12 +1,14 @@
 //! The games that are played by hand: what the page can do in them, and what it sees.
 
 use algo_game::calendar::{self, Date, Form, Kind, Placed, Puzzle, SIDE};
+use algo_game::go::{self, Go};
 use algo_game::gomoku::{self, Gomoku};
 use algo_game::guess::{self, Answer, Code, Guessing};
 use algo_game::life::{Life, PATTERNS};
 use algo_game::lights::Lights;
 use algo_game::mines::{Cover, Mines, State};
-use algo_game::sudoku::{self, Sudoku};
+use algo_game::sudoku::Sudoku;
+use algo_game::xiangqi::{self, Move, Xiangqi};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::AtomicBool;
 
@@ -298,6 +300,9 @@ pub enum SudokuAct {
 
 #[derive(Serialize)]
 pub struct SudokuView {
+    side: usize,
+    /// Rows and columns of a block.
+    block: usize,
     /// 0 is an empty cell.
     digits: Vec<u8>,
     given: Vec<bool>,
@@ -336,8 +341,10 @@ pub fn sudoku(game: &mut Sudoku, act: SudokuAct) -> SudokuView {
             });
         }
     }
-    let cells = || 0..sudoku::CELLS;
+    let cells = || 0..game.cells();
     SudokuView {
+        side: game.side(),
+        block: game.block(),
         digits: cells().map(|at| game.digit(at)).collect(),
         given: cells().map(|at| game.is_given(at)).collect(),
         clashes: cells().map(|at| game.clashes(at)).collect(),
@@ -436,4 +443,97 @@ pub fn gomoku(moves: &[usize]) -> Result<GomokuView, String> {
 pub fn gomoku_think(moves: &[usize], level: usize, seed: u32) -> Result<GomokuThought, String> {
     let thought = gomoku::think(&game_of(moves)?, level, seed.into(), &AtomicBool::new(false)).ok_or("这一局已经结束")?;
     Ok(GomokuThought { at: thought.at, considered: thought.considered, depth: thought.depth, positions: thought.positions, pruned: thought.pruned })
+}
+
+#[derive(Serialize)]
+struct XiangqiOutcome {
+    /// `None` when nobody wins.
+    winner: Option<usize>,
+    why: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct XiangqiView {
+    /// The name of the piece on each cell, and its side: 0 for red.
+    pieces: Vec<Option<(&'static str, usize)>>,
+    /// Every move that is allowed now.
+    legal: Vec<(usize, usize)>,
+    check: bool,
+    /// The last move as it is written in books.
+    name: Option<String>,
+    outcome: Option<XiangqiOutcome>,
+}
+
+#[derive(Serialize)]
+pub struct XiangqiThought {
+    at: (usize, usize),
+    depth: usize,
+    positions: u64,
+    pruned: u64,
+}
+
+fn xiangqi_of(moves: &[(usize, usize)]) -> Result<Xiangqi, String> {
+    let moves: Vec<Move> = moves.iter().map(|(from, to)| Move { from: *from, to: *to }).collect();
+    Xiangqi::from_moves(&moves).ok_or("不能这样走".to_string())
+}
+
+pub fn xiangqi(moves: &[(usize, usize)]) -> Result<XiangqiView, String> {
+    let game = xiangqi_of(moves)?;
+    Ok(XiangqiView {
+        pieces: (0..xiangqi::CELLS).map(|at| game.piece(at).map(|p| (p.name(), p.side()))).collect(),
+        legal: game.legal().iter().map(|it| (it.from, it.to)).collect(),
+        check: game.is_check(),
+        name: game.last_name().map(str::to_string),
+        outcome: game.outcome().map(|o| XiangqiOutcome { winner: o.winner, why: o.why }),
+    })
+}
+
+/// Takes a while: call it in a worker, which can be ended.
+pub fn xiangqi_think(moves: &[(usize, usize)], level: usize, seed: u32) -> Result<XiangqiThought, String> {
+    let thought = xiangqi::think(&xiangqi_of(moves)?, level, seed.into(), &AtomicBool::new(false)).ok_or("这一局已经结束")?;
+    Ok(XiangqiThought { at: (thought.it.from, thought.it.to), depth: thought.depth, positions: thought.positions, pruned: thought.pruned })
+}
+
+#[derive(Serialize)]
+pub struct GoView {
+    /// 0 for black, 1 for white.
+    stones: Vec<Option<usize>>,
+    /// How many stones each player has taken.
+    taken: [usize; 2],
+    over: bool,
+}
+
+#[derive(Serialize)]
+pub struct GoThought {
+    /// `None` passes.
+    at: Option<usize>,
+    considered: Vec<usize>,
+    games: u32,
+    won: f32,
+}
+
+#[derive(Serialize)]
+pub struct GoCount {
+    owners: Vec<Option<usize>>,
+    dead: Vec<usize>,
+    cells: [usize; 2],
+    /// How far black is ahead, in points.
+    lead: f32,
+}
+
+pub fn go(side: usize, moves: &[Option<usize>]) -> Result<GoView, String> {
+    let game = Go::from_moves(side, moves)?;
+    Ok(GoView { stones: (0..game.cells()).map(|at| game.stone(at)).collect(), taken: game.taken(), over: game.is_over() })
+}
+
+/// Takes a while: call it in a worker, which can be ended.
+pub fn go_think(side: usize, moves: &[Option<usize>], level: usize, seed: u32) -> Result<GoThought, String> {
+    let thought = go::think(&Go::from_moves(side, moves)?, level, seed.into(), &AtomicBool::new(false)).ok_or("这一局已经结束")?;
+    Ok(GoThought { at: thought.at, considered: thought.considered, games: thought.games, won: thought.won })
+}
+
+/// Takes a while, too.
+pub fn go_judge(side: usize, moves: &[Option<usize>]) -> Result<GoCount, String> {
+    let count = go::judge(&Go::from_moves(side, moves)?, &AtomicBool::new(false)).ok_or("没有数完")?;
+    Ok(GoCount { lead: count.lead(), owners: count.owners, dead: count.dead, cells: count.cells })
 }

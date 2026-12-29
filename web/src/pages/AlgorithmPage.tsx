@@ -27,6 +27,8 @@ const PAGES: { [K in Page['kind']]: ComponentType<PageProps<K>> } = {
   sudoku: lazy(() => import('./SudokuPage.tsx')),
   guess: lazy(() => import('./GuessPage.tsx')),
   gomoku: lazy(() => import('./GomokuPage.tsx')),
+  xiangqi: lazy(() => import('./XiangqiPage.tsx')),
+  go: lazy(() => import('./GoPage.tsx')),
 };
 
 /** These keep their data from one algorithm to the next, to compare them. */

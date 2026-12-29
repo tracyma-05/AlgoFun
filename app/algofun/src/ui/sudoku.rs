@@ -6,12 +6,13 @@ use super::roles;
 use super::stage::{Tone, note, stage, toolbar};
 use super::{cells::tint, choice, icon_button, primary_button, text_button};
 use crate::theme::Palette;
-use algo_game::sudoku::{CELLS, Hint, LEVELS, SIDE, Sudoku};
+use algo_game::sudoku::{DEFAULT_LEVEL, Hint, LEVELS, Sudoku};
 use algo_steps::Role as Mark;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-const LARGEST_CELL: f32 = 60.;
+const LARGEST_CELL: f32 = 100.;
+const LARGEST_BOARD: f32 = 540.;
 
 pub struct SudokuPage {
     game: Sudoku,
@@ -26,7 +27,8 @@ pub struct SudokuPage {
 
 impl SudokuPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        Self { game: Sudoku::new(1, super::fresh_seed()), level: 1, cursor: CELLS / 2, noting: false, hint: None, grid: Grid::default(), focus: cx.focus_handle().tab_index(0).tab_stop(true) }
+        let game = Sudoku::new(DEFAULT_LEVEL, super::fresh_seed());
+        Self { cursor: game.cells() / 2, game, level: DEFAULT_LEVEL, noting: false, hint: None, grid: Grid::default(), focus: cx.focus_handle().tab_index(0).tab_stop(true) }
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
@@ -42,6 +44,7 @@ impl SudokuPage {
     fn start(&mut self, level: usize, cx: &mut Context<Self>) {
         self.level = level;
         self.act(|game| *game = Sudoku::new(level, super::fresh_seed()), cx);
+        self.cursor = self.cursor.min(self.game.cells() - 1);
     }
 
     /// The same digit again takes it away.
@@ -80,10 +83,10 @@ impl SudokuPage {
             "u" => self.act(Sudoku::undo, cx),
             "n" => self.start(self.level, cx),
             _ => {
-                if let Some(to) = moved(self.cursor, key, SIDE) {
+                if let Some(to) = moved(self.cursor, key, self.game.side()) {
                     self.cursor = to;
                 } else if let Ok(digit) = key.parse::<u8>()
-                    && digit as usize <= SIDE
+                    && digit as usize <= self.game.side()
                 {
                     self.write(digit, cx);
                 } else {
@@ -96,15 +99,16 @@ impl SudokuPage {
     }
 
     fn paint(&mut self, bounds: Bounds<Pixels>, p: &Palette, window: &mut Window, cx: &mut App) {
-        self.grid = Grid::fit(bounds, SIDE, SIDE, LARGEST_CELL);
+        let (side, block) = (self.game.side(), self.game.block());
+        self.grid = Grid::fit(bounds, side, side, LARGEST_CELL.min(LARGEST_BOARD / side as f32));
         let cell = self.grid.cell;
         let mut pen = Pen { window, cx };
         let fail = roles::color(Mark::Fail, p.dark);
         let chosen = self.game.digit(self.cursor);
-        for at in 0..CELLS {
+        for at in 0..self.game.cells() {
             let (place, digit) = (self.grid.place(at), self.game.digit(at));
             let clashes = self.game.clashes(at);
-            let is_near = at / SIDE == self.cursor / SIDE || at % SIDE == self.cursor % SIDE;
+            let is_near = at / side == self.cursor / side || at % side == self.cursor % side;
             let ground = match () {
                 _ if clashes => tint(p.surface, fail, 0.2),
                 _ if digit > 0 && digit == chosen => tint(p.surface, p.accent, 0.25),
@@ -117,15 +121,16 @@ impl SudokuPage {
                 pen.text(&digit.to_string(), cell * 0.55, color, place.center(), Align::Center, cell);
                 continue;
             }
-            for noted in (1..=SIDE as u8).filter(|d| self.game.has_note(at, *d)) {
+            for noted in (1..=side as u8).filter(|d| self.game.has_note(at, *d)) {
                 let i = noted as usize - 1;
-                let center = place.origin + point(px(cell * (i % 3 * 2 + 1) as f32 / 6.), px(cell * (i / 3 * 2 + 1) as f32 / 6.));
+                let center = place.origin + point(px(cell * (i % block * 2 + 1) as f32 / (2 * block) as f32), px(cell * (i / block * 2 + 1) as f32 / (2 * block) as f32));
                 pen.text(&noted.to_string(), cell * 0.24, p.muted, center, Align::Center, cell);
             }
         }
-        for corner in (0..SIDE).map(|b| b / 3 * 27 + b % 3 * 3) {
-            let block = Bounds::new(self.grid.place(corner).origin, size(px(cell * 3.), px(cell * 3.)));
-            pen.window.paint_quad(ring(block, 0., 1.5, p.text));
+        let wide = px(cell * block as f32);
+        for corner in (0..side).map(|b| (b / block * side + b % block) * block) {
+            let place = Bounds::new(self.grid.place(corner).origin, size(wide, wide));
+            pen.window.paint_quad(ring(place, 0., 1.5, p.text));
         }
         let color = if self.hint.is_some() { roles::color(Mark::Active, p.dark) } else { p.accent };
         pen.window.paint_quad(ring(self.grid.place(self.cursor), 2., 3., color));
@@ -135,7 +140,7 @@ impl SudokuPage {
         let at = self.cursor;
         match self.game.digit(at) {
             0 if self.game.notes(at) == 0 => "空格".to_string(),
-            0 => format!("笔记 {}", (1..=SIDE as u8).filter(|d| self.game.has_note(at, *d)).map(|d| d.to_string()).collect::<Vec<_>>().join("、")),
+            0 => format!("笔记 {}", (1..=self.game.side() as u8).filter(|d| self.game.has_note(at, *d)).map(|d| d.to_string()).collect::<Vec<_>>().join("、")),
             digit if self.game.is_given(at) => format!("{digit}，题目给出"),
             digit if self.game.clashes(at) => format!("{digit}，有冲突"),
             digit => digit.to_string(),
@@ -147,8 +152,9 @@ impl Render for SudokuPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = *Palette::get(cx);
         let this = cx.entity();
-        let levels = LEVELS.iter().enumerate().map(|(i, (name, _))| (i, SharedString::from(*name))).collect();
+        let levels = LEVELS.iter().enumerate().map(|(i, level)| (i, SharedString::from(level.name))).collect();
         let level = choice("level", "难度", levels, self.level, &p, move |level, _, cx| this.update(cx, |this, cx| this.start(level, cx)));
+        let side = self.game.side();
         let controls = toolbar(&p)
             .child(level)
             .child(text_button("hint", "提示一步", &p).on_click(cx.listener(|this, _, _, cx| this.give_hint(cx))))
@@ -157,8 +163,8 @@ impl Render for SudokuPage {
             .child(text_button("solve", "求解", &p).on_click(cx.listener(|this, _, _, cx| this.act(Sudoku::solve, cx))))
             .child(primary_button("new", "新的一局", &p).on_click(cx.listener(|this, _, _, cx| this.start(this.level, cx))));
         let digits = pad(&p)
-            .children((1..=SIDE as u8).map(|digit| {
-                let is_done = self.game.count(digit) >= SIDE;
+            .children((1..=side as u8).map(|digit| {
+                let is_done = self.game.count(digit) >= side;
                 text_button(("digit", digit as usize), digit.to_string(), &p).when(is_done, |b| b.opacity(0.4)).on_click(cx.listener(move |this, _, _, cx| this.write(digit, cx)))
             }))
             .child(text_button("erase", "擦掉", &p).on_click(cx.listener(|this, _, _, cx| this.write(0, cx))))
@@ -174,9 +180,9 @@ impl Render for SudokuPage {
             _ if self.game.is_solved() => (Tone::Done, "全部填对了".to_string()),
             Some(hint) if hint.digit.is_none() => (Tone::Problem, hint.why.clone()),
             Some(hint) => (Tone::Step, hint.why.clone()),
-            None => (Tone::Step, "选一格再填数字。键盘：方向键移动，1–9 填写，退格擦掉，M 笔记，H 提示，U 撤销，N 新的一局".to_string()),
+            None => (Tone::Step, format!("每行、每列、每宫都是 1–{side}。键盘：方向键移动，1–{side} 填写，退格擦掉，M 笔记，H 提示，U 撤销，N 新的一局")),
         };
-        let about = format!("数独，第 {} 行第 {} 列，{}", self.cursor / SIDE + 1, self.cursor % SIDE + 1, self.here());
+        let about = format!("数独，第 {} 行第 {} 列，{}", self.cursor / side + 1, self.cursor % side + 1, self.here());
         let this = cx.weak_entity();
         let board = stage(&self.focus, about, &p, move |bounds, window, cx| {
             let _ = this.update(cx, |this, cx| this.paint(bounds, &p, window, cx));
@@ -205,7 +211,7 @@ mod tests {
     fn digits_and_notes_are_written_and_hints_finish_it(cx: &mut TestAppContext) {
         let page = cx.new(SudokuPage::new);
         page.update(cx, |page, cx| {
-            page.cursor = (0..CELLS).find(|at| !page.game.is_given(*at)).unwrap();
+            page.cursor = (0..page.game.cells()).find(|at| !page.game.is_given(*at)).unwrap();
             let at = page.cursor;
             page.noting = true;
             page.write(3, cx);
@@ -219,6 +225,9 @@ mod tests {
                 page.give_hint(cx);
                 assert!(page.hint.as_ref().is_some_and(|h| h.at == page.cursor));
             }
+            page.cursor = 80;
+            page.start(0, cx);
+            assert_eq!((page.game.side(), page.cursor), (4, 15), "the cursor stays on the small board");
         });
     }
 }

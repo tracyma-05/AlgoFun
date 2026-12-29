@@ -64,9 +64,12 @@ export type Page =
   | { kind: 'life'; patterns: readonly string[] }
   | { kind: 'calendar' }
   | { kind: 'lights'; minSide: number; maxSide: number }
-  | { kind: 'sudoku'; levels: readonly string[] }
+  /** `level` is the one to begin with. */
+  | { kind: 'sudoku'; levels: readonly string[]; level: number }
   | { kind: 'guess'; maxTurns: number; codes: number }
-  | { kind: 'gomoku'; side: number; levels: readonly string[] };
+  | { kind: 'gomoku'; side: number; levels: readonly string[]; level: number }
+  | { kind: 'xiangqi'; rows: number; columns: number; levels: readonly string[]; level: number }
+  | { kind: 'go'; sides: readonly number[]; komi: number; levels: readonly string[]; level: number };
 
 export type PageOf<K extends Page['kind']> = Extract<Page, { kind: K }>;
 
@@ -218,6 +221,10 @@ export interface LightsView {
 export type LightsAct = { do: 'look' | 'restart' } | { do: 'press'; at: number };
 
 export interface SudokuView {
+  /** Rows, columns and digits. */
+  side: number;
+  /** Rows and columns of a block. */
+  block: number;
   /** 0 is an empty cell. */
   digits: readonly number[];
   given: readonly boolean[];
@@ -263,6 +270,57 @@ export interface GomokuThought {
   pruned: number;
 }
 
+/** From one cell to another. */
+export type XiangqiMove = readonly [from: number, to: number];
+
+export interface XiangqiView {
+  /** The name of the piece on each cell, and its side: 0 for red. */
+  pieces: readonly (readonly [name: string, side: number] | null)[];
+  /** Every move that is allowed now. */
+  legal: readonly XiangqiMove[];
+  check: boolean;
+  /** The last move as it is written in books. */
+  name: string | null;
+  /** Without a winner it is a draw. */
+  outcome: { winner: number | null; why: string } | null;
+}
+
+export interface XiangqiThought {
+  at: XiangqiMove;
+  depth: number;
+  positions: number;
+  pruned: number;
+}
+
+/** A cell, or nothing for a pass. */
+export type GoMove = number | null;
+
+export interface GoView {
+  /** 0 for black, 1 for white. */
+  stones: readonly (number | null)[];
+  /** How many stones each player has taken. */
+  taken: readonly [number, number];
+  over: boolean;
+}
+
+export interface GoThought {
+  at: GoMove;
+  /** The moves that were tried most. */
+  considered: readonly number[];
+  /** Random games, and the share of them that were won. */
+  games: number;
+  won: number;
+}
+
+export interface GoCount {
+  /** Nothing for cells between both players. */
+  owners: readonly (number | null)[];
+  dead: readonly number[];
+  cells: readonly [number, number];
+  /** How far black is ahead, in points. */
+  lead: number;
+}
+
 /** Each call with what it takes and what it answers. */
 export interface Calls {
   catalog: [object, readonly Category[]];
@@ -302,6 +360,11 @@ export interface Calls {
   guessDo: [{ guess: number; act: GuessAct }, GuessView];
   gomoku: [{ moves: readonly number[] }, GomokuView];
   gomokuThink: [{ moves: readonly number[]; level: number; seed: number }, GomokuThought];
+  xiangqi: [{ moves: readonly XiangqiMove[] }, XiangqiView];
+  xiangqiThink: [{ moves: readonly XiangqiMove[]; level: number; seed: number }, XiangqiThought];
+  go: [{ side: number; moves: readonly GoMove[] }, GoView];
+  goThink: [{ side: number; moves: readonly GoMove[]; level: number; seed: number }, GoThought];
+  goJudge: [{ side: number; moves: readonly GoMove[] }, GoCount];
 }
 
 export type CallName = keyof Calls;

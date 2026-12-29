@@ -62,6 +62,13 @@ enum Call {
     /// The page keeps the moves.
     Gomoku { moves: Vec<usize> },
     GomokuThink { moves: Vec<usize>, level: usize, seed: u32 },
+    /// Moves are from one cell to another.
+    Xiangqi { moves: Vec<(usize, usize)> },
+    XiangqiThink { moves: Vec<(usize, usize)>, level: usize, seed: u32 },
+    /// A move without a cell is a pass.
+    Go { side: usize, moves: Vec<Option<usize>> },
+    GoThink { side: usize, moves: Vec<Option<usize>>, level: usize, seed: u32 },
+    GoJudge { side: usize, moves: Vec<Option<usize>> },
 }
 
 #[derive(Deserialize)]
@@ -274,6 +281,11 @@ impl Session {
             Call::GuessDo { guess, act } => json(games::guess(thing!(self, Guess, guess)?, act)?),
             Call::Gomoku { moves } => json(games::gomoku(&moves)?),
             Call::GomokuThink { moves, level, seed } => json(games::gomoku_think(&moves, level, seed)?),
+            Call::Xiangqi { moves } => json(games::xiangqi(&moves)?),
+            Call::XiangqiThink { moves, level, seed } => json(games::xiangqi_think(&moves, level, seed)?),
+            Call::Go { side, moves } => json(games::go(side, &moves)?),
+            Call::GoThink { side, moves, level, seed } => json(games::go_think(side, &moves, level, seed)?),
+            Call::GoJudge { side, moves } => json(games::go_judge(side, &moves)?),
         }
     }
 
@@ -459,13 +471,14 @@ mod tests {
         }
         assert_eq!((&view["done"], &view["lamps"]), (&json!(true), &json!("0".repeat(25))));
 
-        let sudoku = s.ask(json!({"call": "sudoku", "level": 2, "seed": 3})).unwrap();
+        let sudoku = s.ask(json!({"call": "sudoku", "level": 0, "seed": 3})).unwrap();
         let mut act = |act: Value| s.ask(json!({"call": "sudokuDo", "sudoku": sudoku, "act": act})).unwrap();
         let before = act(json!({"do": "look"}));
         let hinted = act(json!({"do": "hint"}));
         let at = hinted["hint"]["at"].as_u64().unwrap() as usize;
         assert!(before["digits"][at] == 0 && hinted["digits"][at] != 0 && hinted["canUndo"] == true);
         act(json!({"do": "set", "at": 500, "digit": 3}));
+        assert_eq!((&before["side"], &before["block"], before["digits"].as_array().unwrap().len()), (&json!(4), &json!(2), 16));
         assert_eq!(act(json!({"do": "undo"}))["digits"], before["digits"]);
         assert_eq!(act(json!({"do": "solve"}))["solved"], true);
     }
@@ -497,6 +510,30 @@ mod tests {
         assert!(thought["at"] == 111 || thought["at"] == 116, "{thought}");
         assert_eq!(s.ask(json!({"call": "gomoku", "moves": [112, 0, 113, 1, 114, 2, 115, 3, 116]})).unwrap(), json!({"line": [112, 113, 114, 115, 116], "over": true}));
         assert!(s.ask(json!({"call": "gomoku", "moves": [5, 5]})).is_err());
+    }
+
+    #[test]
+    fn the_computer_answers_in_chinese_chess() {
+        let mut s = Session::default();
+        let start = s.ask(json!({"call": "xiangqi", "moves": []})).unwrap();
+        assert_eq!((start["pieces"].as_array().unwrap().len(), start["legal"].as_array().unwrap().len(), &start["outcome"]), (90, 44, &json!(null)));
+        assert_eq!((&start["pieces"][4], &start["pieces"][85]), (&json!(["将", 1]), &json!(["帅", 0])));
+        let thought = s.ask(json!({"call": "xiangqiThink", "moves": [[70, 67]], "level": 1, "seed": 0})).unwrap();
+        let after = s.ask(json!({"call": "xiangqi", "moves": [[70, 67], thought["at"]]})).unwrap();
+        assert!(after["name"].is_string() && thought["depth"] == 2);
+        assert!(s.ask(json!({"call": "xiangqi", "moves": [[0, 80]]})).is_err());
+    }
+
+    #[test]
+    fn the_computer_answers_in_go_and_counts() {
+        let mut s = Session::default();
+        let thought = s.ask(json!({"call": "goThink", "side": 9, "moves": [40, 41], "level": 1, "seed": 0})).unwrap();
+        assert!(thought["games"] == 150 && thought["considered"][0] == thought["at"], "{thought}");
+        let view = s.ask(json!({"call": "go", "side": 9, "moves": [40, null, null]})).unwrap();
+        assert_eq!((&view["stones"][40], &view["over"], &view["taken"]), (&json!(0), &json!(true), &json!([0, 0])));
+        let count = s.ask(json!({"call": "goJudge", "side": 9, "moves": [40, null, null]})).unwrap();
+        assert_eq!((&count["cells"], &count["lead"]), (&json!([81, 0]), &json!(73.5)));
+        assert_eq!(s.ask(json!({"call": "go", "side": 9, "moves": [40, 40]})), Err("这里已经有棋子了".to_string()));
     }
 
     #[test]

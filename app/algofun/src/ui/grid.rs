@@ -39,15 +39,20 @@ impl Grid {
 
 /// Where an arrow key leads on a square board, or `None` for another key.
 pub fn moved(cursor: usize, key: &str, side: usize) -> Option<usize> {
-    let (row, column) = (cursor / side, cursor % side);
+    moved_on(cursor, key, side, side)
+}
+
+/// Like [`moved`], for a board that is not square.
+pub fn moved_on(cursor: usize, key: &str, rows: usize, columns: usize) -> Option<usize> {
+    let (row, column) = (cursor / columns, cursor % columns);
     let (row, column) = match key {
         "left" => (row, column.saturating_sub(1)),
-        "right" => (row, (column + 1).min(side - 1)),
+        "right" => (row, (column + 1).min(columns - 1)),
         "up" => (row.saturating_sub(1), column),
-        "down" => ((row + 1).min(side - 1), column),
+        "down" => ((row + 1).min(rows - 1), column),
         _ => return None,
     };
-    Some(row * side + column)
+    Some(row * columns + column)
 }
 
 pub fn ring(place: Bounds<Pixels>, radius: f32, width: f32, color: Hsla) -> PaintQuad {
@@ -80,5 +85,6 @@ mod tests {
     fn arrows_stay_on_the_board() {
         assert_eq!(["left", "right", "up", "down", "x"].map(|key| moved(0, key, 5)), [Some(0), Some(1), Some(0), Some(5), None]);
         assert_eq!(["left", "right", "up", "down"].map(|key| moved(24, key, 5)), [Some(23), Some(24), Some(19), Some(24)]);
+        assert_eq!(["left", "right", "up", "down"].map(|key| moved_on(89, key, 10, 9)), [Some(88), Some(89), Some(80), Some(89)]);
     }
 }

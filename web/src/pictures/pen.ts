@@ -65,6 +65,19 @@ export class Pen {
     c.fill();
   }
 
+  /** Lines of one look, each from one point to another. */
+  lines(ends: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[], color: string, width: number) {
+    const c = this.context;
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    for (const [x1, y1, x2, y2] of ends) {
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+    }
+    c.stroke();
+  }
+
   /** The line is inside the rectangle. */
   outline({ x, y, w, h }: Rect, color: string, width: number, radius = 0) {
     const c = this.context;

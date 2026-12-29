@@ -91,6 +91,16 @@ export function useCanvas(paint: (pen: Pen, now: number) => boolean | void) {
   return [ref, redraw] as const;
 }
 
+/** A game that lives as long as the page. */
+export function useVersus<T extends { start(): void; dispose(): void }>(create: () => T) {
+  const [game] = useState(create);
+  useEffect(() => {
+    game.start();
+    return () => game.dispose();
+  }, [game]);
+  return game;
+}
+
 /** Runs something that the engine may refuse, and returns the reason if it does. */
 export function attempt(action: () => void): string | null {
   try {

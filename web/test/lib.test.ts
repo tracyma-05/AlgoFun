@@ -58,4 +58,10 @@ test('squares of a board are found where they are painted, and arrows stay on it
   assert.equal(cellAt(grid, [1, 1]), null);
   assert.deepEqual(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'x'].map((key) => moved(0, key, 5)), [0, 1, 0, 5, null]);
   assert.deepEqual(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map((key) => moved(24, key, 5)), [23, 24, 19, 24]);
+  assert.deepEqual(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map((key) => moved(89, key, 9, 10)), [88, 89, 80, 89]);
+  const tall = fitGrid({ width: 500, height: 380 }, 9, 60, 10);
+  for (let at = 0; at < 90; at++) {
+    const { x, y, w, h } = squareAt(tall, at);
+    assert.equal(cellAt(tall, [x + w / 2, y + h / 2]), at);
+  }
 });

@@ -1,26 +1,43 @@
-//! Sudoku to play: puzzles with exactly one solution, notes, and hints that say why.
+//! Sudoku to play, on 9×9 and for the first steps on 4×4: puzzles with exactly one solution, notes, and hints that say
+//! why.
 
 use algo_steps::Rng;
 
-pub const SIDE: usize = 9;
-pub const CELLS: usize = SIDE * SIDE;
-/// How many digits are given. Fewer may be impossible to reach without a second solution; then some more stay.
-pub const LEVELS: [(&str, usize); 4] = [("入门", 52), ("简单", 42), ("中等", 34), ("困难", 26)];
+const MAX_SIDE: usize = 9;
+const MAX_CELLS: usize = MAX_SIDE * MAX_SIDE;
+
+pub struct Level {
+    pub name: &'static str,
+    /// Of the board: 4 or 9.
+    pub side: usize,
+    /// How many digits are given. Fewer may be impossible to reach without a second solution; then some more stay.
+    pub given: usize,
+}
+
+pub const LEVELS: [Level; 5] = [
+    Level { name: "小白", side: 4, given: 8 },
+    Level { name: "入门", side: 9, given: 60 },
+    Level { name: "简单", side: 9, given: 42 },
+    Level { name: "中等", side: 9, given: 34 },
+    Level { name: "困难", side: 9, given: 26 },
+];
+pub const DEFAULT_LEVEL: usize = 1;
 const MAX_UNDO: usize = 500;
 
-/// 0 is an empty cell.
-type Digits = [u8; CELLS];
+/// 0 is an empty cell. A small board only uses the first ones.
+type Digits = [u8; MAX_CELLS];
 
 #[derive(Clone, Copy, PartialEq)]
 struct Sheet {
     digits: Digits,
     /// Bit `d` for a note of digit `d`.
-    notes: [u16; CELLS],
+    notes: [u16; MAX_CELLS],
 }
 
 pub struct Sudoku {
+    shape: Shape,
     sheet: Sheet,
-    given: [bool; CELLS],
+    given: [bool; MAX_CELLS],
     solution: Digits,
     history: Vec<Sheet>,
 }
@@ -36,26 +53,41 @@ pub struct Hint {
 impl Sudoku {
     pub fn new(level: usize, seed: u64) -> Self {
         let mut rng = Rng::new(seed);
-        let wanted = LEVELS[level.min(LEVELS.len() - 1)].1;
-        let mut filling = Filling::new(&[0; CELLS]);
+        let level = &LEVELS[level.min(LEVELS.len() - 1)];
+        let shape = Shape { side: level.side };
+        let mut filling = Filling::new(shape, &[0; MAX_CELLS]);
         filling.search(1, Some(&mut rng));
-        let solution = filling.first.unwrap_or([0; CELLS]);
+        let solution = filling.first.unwrap_or([0; MAX_CELLS]);
         let mut digits = solution;
-        let mut order: Vec<usize> = (0..CELLS).collect();
+        let mut order: Vec<usize> = (0..shape.cells()).collect();
         rng.shuffle(&mut order);
-        let mut left = CELLS;
+        let mut left = shape.cells();
         for at in order {
-            if left == wanted {
+            if left == level.given {
                 break;
             }
             let digit = std::mem::take(&mut digits[at]);
-            if has_one_solution(&digits) {
+            if has_one_solution(shape, &digits) {
                 left -= 1;
             } else {
                 digits[at] = digit;
             }
         }
-        Self { sheet: Sheet { digits, notes: [0; CELLS] }, given: digits.map(|d| d > 0), solution, history: Vec::new() }
+        Self { shape, sheet: Sheet { digits, notes: [0; MAX_CELLS] }, given: digits.map(|d| d > 0), solution, history: Vec::new() }
+    }
+
+    /// Rows, columns and digits.
+    pub fn side(&self) -> usize {
+        self.shape.side
+    }
+
+    /// Rows and columns of a block.
+    pub fn block(&self) -> usize {
+        self.shape.block()
+    }
+
+    pub fn cells(&self) -> usize {
+        self.shape.cells()
     }
 
     pub fn digit(&self, at: usize) -> u8 {
@@ -76,7 +108,7 @@ impl Sudoku {
     }
 
     pub fn blanks(&self) -> usize {
-        self.sheet.digits.iter().filter(|d| **d == 0).count()
+        self.sheet.digits[..self.cells()].iter().filter(|d| **d == 0).count()
     }
 
     /// How often a digit is on the board.
@@ -95,7 +127,7 @@ impl Sudoku {
     /// Whether the same digit is in the same row, column or block.
     pub fn clashes(&self, at: usize) -> bool {
         let digit = self.digit(at);
-        digit > 0 && (0..CELLS).any(|other| other != at && self.digit(other) == digit && see_each_other(at, other))
+        digit > 0 && (0..self.cells()).any(|other| self.digit(other) == digit && self.shape.see_each_other(at, other))
     }
 
     fn change(&mut self, to: Sheet) {
@@ -111,14 +143,14 @@ impl Sudoku {
 
     /// 0 empties the cell. The digit also disappears from the notes of the cells that see it.
     pub fn set(&mut self, at: usize, digit: u8) {
-        if at >= CELLS || self.given[at] || digit as usize > SIDE || self.is_solved() {
+        if at >= self.cells() || self.given[at] || digit as usize > self.side() || self.is_solved() {
             return;
         }
         let mut to = self.sheet;
         to.digits[at] = digit;
         to.notes[at] = 0;
         if digit > 0 {
-            for other in (0..CELLS).filter(|other| see_each_other(at, *other)) {
+            for other in (0..self.cells()).filter(|other| self.shape.see_each_other(at, *other)) {
                 to.notes[other] &= !(1 << digit);
             }
         }
@@ -126,7 +158,7 @@ impl Sudoku {
     }
 
     pub fn toggle_note(&mut self, at: usize, digit: u8) {
-        if at < CELLS && self.digit(at) == 0 && (1..=SIDE).contains(&(digit as usize)) {
+        if at < self.cells() && self.digit(at) == 0 && (1..=self.side()).contains(&(digit as usize)) {
             let mut to = self.sheet;
             to.notes[at] ^= 1 << digit;
             self.change(to);
@@ -145,24 +177,25 @@ impl Sudoku {
         for (digit, _) in digits.iter_mut().zip(self.given).filter(|(_, given)| !given) {
             *digit = 0;
         }
-        self.change(Sheet { digits, notes: [0; CELLS] });
+        self.change(Sheet { digits, notes: [0; MAX_CELLS] });
     }
 
     pub fn solve(&mut self) {
-        self.change(Sheet { digits: self.solution, notes: [0; CELLS] });
+        self.change(Sheet { digits: self.solution, notes: [0; MAX_CELLS] });
     }
 
     /// The next step as a person would find it.
     pub fn hint(&self) -> Option<Hint> {
-        let place = |at: usize| format!("第 {} 行第 {} 列", at / SIDE + 1, at % SIDE + 1);
-        if let Some(at) = (0..CELLS).find(|at| self.digit(*at) > 0 && self.digit(*at) != self.solution[*at]) {
+        let side = self.side();
+        let place = |at: usize| format!("第 {} 行第 {} 列", at / side + 1, at % side + 1);
+        if let Some(at) = (0..self.cells()).find(|at| self.digit(*at) > 0 && self.digit(*at) != self.solution[*at]) {
             return Some(Hint { at, digit: None, why: format!("{}填错了，先改掉它", place(at)) });
         }
-        let filling = Filling::new(&self.sheet.digits);
-        let open = || (0..CELLS).filter(|at| self.digit(*at) == 0);
-        for (unit, cells) in units() {
-            for digit in 1..=SIDE as u8 {
-                let mut fitting = cells.into_iter().filter(|at| self.digit(*at) == 0 && filling.candidates(*at) >> digit & 1 == 1);
+        let filling = Filling::new(self.shape, &self.sheet.digits);
+        let open = || (0..self.cells()).filter(|at| self.digit(*at) == 0);
+        for (unit, cells) in self.shape.units() {
+            for digit in 1..=side as u8 {
+                let mut fitting = cells.iter().copied().filter(|at| self.digit(*at) == 0 && filling.candidates(*at) >> digit & 1 == 1);
                 if let (Some(at), None) = (fitting.next(), fitting.next()) {
                     return Some(Hint { at, digit: Some(digit), why: format!("{}填 {digit}：{unit}里只有这一格能放 {digit}", place(at)) });
                 }
@@ -178,66 +211,86 @@ impl Sudoku {
     }
 }
 
-fn block(at: usize) -> usize {
-    at / 27 * 3 + at % SIDE / 3
+/// Which cells belong together on a board of 4×4 or 9×9.
+#[derive(Debug, Clone, Copy)]
+struct Shape {
+    side: usize,
 }
 
-fn see_each_other(a: usize, b: usize) -> bool {
-    a != b && (a / SIDE == b / SIDE || a % SIDE == b % SIDE || block(a) == block(b))
+impl Shape {
+    fn cells(self) -> usize {
+        self.side * self.side
+    }
+
+    fn block(self) -> usize {
+        if self.side == 4 { 2 } else { 3 }
+    }
+
+    fn block_of(self, at: usize) -> usize {
+        let (row, column) = (at / self.side, at % self.side);
+        row / self.block() * self.block() + column / self.block()
+    }
+
+    fn see_each_other(self, a: usize, b: usize) -> bool {
+        a != b && (a / self.side == b / self.side || a % self.side == b % self.side || self.block_of(a) == self.block_of(b))
+    }
+
+    /// Blocks, rows and columns with their names.
+    fn units(self) -> impl Iterator<Item = (String, Vec<usize>)> {
+        let unit = move |name: &str, i: usize, of: fn(Self, usize) -> usize| (format!("第 {} {name}", i + 1), (0..self.cells()).filter(|at| of(self, *at) == i).collect());
+        let blocks = (0..self.side).map(move |i| unit("宫", i, Self::block_of));
+        let rows = (0..self.side).map(move |i| unit("行", i, |shape, at| at / shape.side));
+        let columns = (0..self.side).map(move |i| unit("列", i, |shape, at| at % shape.side));
+        blocks.chain(rows).chain(columns)
+    }
 }
 
-fn units() -> impl Iterator<Item = (String, [usize; SIDE])> {
-    let blocks = (0..SIDE).map(|b| (format!("第 {} 宫", b + 1), std::array::from_fn(|i| b / 3 * 27 + b % 3 * 3 + i / 3 * SIDE + i % 3)));
-    let rows = (0..SIDE).map(|r| (format!("第 {} 行", r + 1), std::array::from_fn(|i| r * SIDE + i)));
-    let columns = (0..SIDE).map(|c| (format!("第 {} 列", c + 1), std::array::from_fn(|i| i * SIDE + c)));
-    blocks.chain(rows).chain(columns)
-}
-
-fn has_one_solution(digits: &Digits) -> bool {
-    let mut filling = Filling::new(digits);
+fn has_one_solution(shape: Shape, digits: &Digits) -> bool {
+    let mut filling = Filling::new(shape, digits);
     filling.search(2, None);
     filling.found == 1
 }
 
 /// Backtracking that always goes on with the cell that has the fewest candidates.
 struct Filling {
+    shape: Shape,
     digits: Digits,
     /// The digits that are in each row, column and block.
-    rows: [u16; SIDE],
-    columns: [u16; SIDE],
-    blocks: [u16; SIDE],
+    rows: [u16; MAX_SIDE],
+    columns: [u16; MAX_SIDE],
+    blocks: [u16; MAX_SIDE],
     found: usize,
     first: Option<Digits>,
 }
 
 impl Filling {
-    fn new(digits: &Digits) -> Self {
-        let mut it = Self { digits: [0; CELLS], rows: [0; SIDE], columns: [0; SIDE], blocks: [0; SIDE], found: 0, first: None };
+    fn new(shape: Shape, digits: &Digits) -> Self {
+        let mut it = Self { shape, digits: [0; MAX_CELLS], rows: [0; MAX_SIDE], columns: [0; MAX_SIDE], blocks: [0; MAX_SIDE], found: 0, first: None };
         for (at, digit) in digits.iter().enumerate().filter(|(_, d)| **d > 0) {
             it.digits[at] = *digit;
-            let bit = 1 << digit;
-            it.rows[at / SIDE] |= bit;
-            it.columns[at % SIDE] |= bit;
-            it.blocks[block(at)] |= bit;
+            it.switch(at, *digit);
         }
         it
     }
 
     fn candidates(&self, at: usize) -> u16 {
-        !(self.rows[at / SIDE] | self.columns[at % SIDE] | self.blocks[block(at)]) & 0b11_1111_1110
+        let side = self.shape.side;
+        let all = (1 << (side + 1)) - 2;
+        !(self.rows[at / side] | self.columns[at % side] | self.blocks[self.shape.block_of(at)]) & all
     }
 
+    /// Puts the digit in, or takes it out again.
     fn switch(&mut self, at: usize, digit: u8) {
         let bit = 1 << digit;
-        self.rows[at / SIDE] ^= bit;
-        self.columns[at % SIDE] ^= bit;
-        self.blocks[block(at)] ^= bit;
+        self.rows[at / self.shape.side] ^= bit;
+        self.columns[at % self.shape.side] ^= bit;
+        self.blocks[self.shape.block_of(at)] ^= bit;
     }
 
     /// Stops at `limit` solutions. With a generator, digits are tried in random order.
     fn search(&mut self, limit: usize, mut rng: Option<&mut Rng>) {
         let mut next: Option<(usize, u16)> = None;
-        for at in (0..CELLS).filter(|at| self.digits[*at] == 0) {
+        for at in (0..self.shape.cells()).filter(|at| self.digits[*at] == 0) {
             let candidates = self.candidates(at);
             if next.is_none_or(|(_, fewest)| candidates.count_ones() < fewest.count_ones()) {
                 next = Some((at, candidates));
@@ -251,7 +304,7 @@ impl Filling {
             self.first.get_or_insert(self.digits);
             return;
         };
-        let mut order: [u8; SIDE] = std::array::from_fn(|i| i as u8 + 1);
+        let mut order: [u8; MAX_SIDE] = std::array::from_fn(|i| i as u8 + 1);
         if let Some(rng) = rng.as_deref_mut() {
             rng.shuffle(&mut order);
         }
@@ -274,20 +327,21 @@ mod tests {
 
     #[test]
     fn puzzles_have_one_solution_and_the_wanted_size() {
-        for (level, (_, wanted)) in LEVELS.iter().enumerate() {
+        for (level, Level { side, given: wanted, .. }) in LEVELS.iter().enumerate() {
             for seed in 0..15 {
                 let game = Sudoku::new(level, seed);
-                let given = CELLS - game.blanks();
-                assert!(has_one_solution(&game.sheet.digits));
+                let given = game.cells() - game.blanks();
+                assert_eq!(game.cells(), side * side);
+                assert!(has_one_solution(game.shape, &game.sheet.digits));
                 assert!((*wanted..wanted + 4).contains(&given), "{given} given");
-                assert!((0..CELLS).all(|at| !game.clashes(at)));
+                assert!((0..game.cells()).all(|at| !game.clashes(at)));
             }
         }
     }
 
     #[test]
     fn hints_lead_to_the_solution() {
-        for (level, seed) in [(0, 1), (1, 2), (2, 3), (3, 4)] {
+        for (level, seed) in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)] {
             let mut game = Sudoku::new(level, seed);
             while let Some(hint) = game.hint() {
                 let digit = hint.digit.expect("nothing is wrong");
@@ -296,15 +350,15 @@ mod tests {
             }
             assert!(game.is_solved());
             let done = game.sheet.digits;
-            game.set((0..CELLS).find(|at| !game.is_given(*at)).unwrap(), 0);
+            game.set((0..game.cells()).find(|at| !game.is_given(*at)).unwrap(), 0);
             assert_eq!(game.sheet.digits, done, "nothing changes after the end");
         }
     }
 
     #[test]
     fn beginners_never_have_to_try() {
-        for seed in 0..60 {
-            let mut game = Sudoku::new(0, seed);
+        for (level, seed) in (0..2).flat_map(|level| (0..60).map(move |seed| (level, seed))) {
+            let mut game = Sudoku::new(level, seed);
             while let Some(hint) = game.hint() {
                 assert!(!hint.why.contains("种可能"), "{seed}: {}", hint.why);
                 game.set(hint.at, hint.digit.unwrap());
@@ -314,21 +368,21 @@ mod tests {
 
     #[test]
     fn a_wrong_digit_is_pointed_out() {
-        let mut game = Sudoku::new(0, 7);
-        let at = (0..CELLS).find(|at| !game.is_given(*at)).unwrap();
+        let mut game = Sudoku::new(1, 7);
+        let at = (0..game.cells()).find(|at| !game.is_given(*at)).unwrap();
         let wrong = game.solution[at] % 9 + 1;
         game.set(at, wrong);
         assert!(game.hint().is_some_and(|h| h.at == at && h.digit.is_none()));
-        let twin = (0..CELLS).find(|other| see_each_other(at, *other) && !game.is_given(*other)).unwrap();
+        let twin = (0..game.cells()).find(|other| game.shape.see_each_other(at, *other) && !game.is_given(*other)).unwrap();
         game.set(twin, wrong);
         assert!(game.clashes(at) && game.clashes(twin));
     }
 
     #[test]
     fn notes_follow_the_digits_and_everything_can_be_undone() {
-        let mut game = Sudoku::new(2, 5);
-        let at = (0..CELLS).find(|at| !game.is_given(*at)).unwrap();
-        let twin = (0..CELLS).find(|other| see_each_other(at, *other) && !game.is_given(*other)).unwrap();
+        let mut game = Sudoku::new(3, 5);
+        let at = (0..game.cells()).find(|at| !game.is_given(*at)).unwrap();
+        let twin = (0..game.cells()).find(|other| game.shape.see_each_other(at, *other) && !game.is_given(*other)).unwrap();
         game.toggle_note(at, 4);
         game.toggle_note(twin, 4);
         game.toggle_note(twin, 6);
@@ -343,16 +397,30 @@ mod tests {
         while game.can_undo() {
             game.undo();
         }
-        assert!(game.sheet.notes == [0; CELLS]);
-        let given = (0..CELLS).find(|at| game.is_given(*at)).unwrap();
+        assert!(game.sheet.notes == [0; MAX_CELLS]);
+        let given = (0..game.cells()).find(|at| game.is_given(*at)).unwrap();
         game.set(given, 0);
         assert!(!game.can_undo(), "given digits stay");
     }
 
     #[test]
+    fn the_small_board_takes_only_its_own_digits() {
+        let mut game = Sudoku::new(0, 3);
+        assert_eq!((game.side(), game.block(), game.cells(), game.blanks()), (4, 2, 16, 8));
+        assert!(game.solution[..16].iter().all(|d| (1..=4).contains(d)) && game.solution[16..].iter().all(|d| *d == 0));
+        let at = (0..game.cells()).find(|at| !game.is_given(*at)).unwrap();
+        game.set(at, 5);
+        game.toggle_note(at, 5);
+        game.set(16, 1);
+        assert!(!game.can_undo());
+        game.solve();
+        assert!(game.is_solved() && game.blanks() == 0);
+    }
+
+    #[test]
     fn the_history_is_limited() {
         let mut game = Sudoku::new(0, 1);
-        let at = (0..CELLS).find(|at| !game.is_given(*at)).unwrap();
+        let at = (0..game.cells()).find(|at| !game.is_given(*at)).unwrap();
         (0..MAX_UNDO + 20).for_each(|_| game.toggle_note(at, 1));
         assert_eq!(game.history.len(), MAX_UNDO);
     }

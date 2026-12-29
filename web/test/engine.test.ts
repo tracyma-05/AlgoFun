@@ -87,8 +87,12 @@ function open(id: string) {
       const before = engine.call('sudokuDo', { sudoku, act: { do: 'look' } });
       const { hint, digits, canUndo } = engine.call('sudokuDo', { sudoku, act: { do: 'hint' } });
       assert.ok(hint && !hint.wrong && canUndo && before.digits[hint.at] === 0 && digits[hint.at] > 0);
-      assert.deepEqual([before.given.length, before.clashes.length, before.notes.length], [81, 81, 81]);
-      return void engine.call('close', { handle: sudoku });
+      assert.deepEqual([before.side, before.block, before.given.length, before.clashes.length, before.notes.length], [9, 3, 81, 81, 81]);
+      engine.call('close', { handle: sudoku });
+      const small = engine.call('sudoku', { level: 0, seed: 1 });
+      const { side, block, digits: few } = engine.call('sudokuDo', { sudoku: small, act: { do: 'look' } });
+      assert.deepEqual([side, block, few.length, page.levels[page.level]], [4, 2, 16, '入门']);
+      return void engine.call('close', { handle: small });
     }
     case 'guess': {
       const guess = engine.call('guess', { computer: true, seed: 1 });
@@ -106,6 +110,22 @@ function open(id: string) {
       const thought = engine.call('gomokuThink', { moves: [112, 113, 127], level: page.levels.length - 1, seed: 1 });
       return assert.ok(thought.at < page.side ** 2 && thought.considered.includes(thought.at) && thought.depth > 0);
     }
+    case 'xiangqi': {
+      const { pieces, legal, outcome } = engine.call('xiangqi', { moves: [] });
+      assert.deepEqual([pieces.length, legal.length, outcome, page.level], [page.rows * page.columns, 44, null, 0]);
+      const thought = engine.call('xiangqiThink', { moves: [legal[0]], level: page.levels.length - 1, seed: 1 });
+      return assert.ok(engine.call('xiangqi', { moves: [legal[0], thought.at] }).name && thought.depth > 2);
+    }
+    case 'go': {
+      for (const side of page.sides) {
+        assert.equal(engine.call('go', { side, moves: [] }).stones.length, side ** 2);
+        const thought = engine.call('goThink', { side, moves: [40, 41, 42, 43], level: 1, seed: 1 });
+        assert.ok(engine.call('go', { side, moves: [40, 41, 42, 43, thought.at] }).stones[thought.at ?? 0] === 0);
+      }
+      assert.throws(() => engine.call('go', { side: 9, moves: [40, 40] }), Refusal);
+      const { cells, lead } = engine.call('goJudge', { side: 9, moves: [40, null, null] });
+      return assert.deepEqual([cells, lead], [[81, 0], 81 - page.komi]);
+    }
   }
 }
 
@@ -117,7 +137,7 @@ test('every algorithm of the catalog opens', () => {
 });
 
 test('what is closed is freed', () => {
-  const ids = ['sort.bubble', 'structure.avl', 'graph.dijkstra', 'fractal.mandelbrot', 'game.maze', 'game.lights', 'game.sudoku', 'game.guess'];
+  const ids = ['sort.bubble', 'structure.avl', 'graph.dijkstra', 'fractal.mandelbrot', 'game.maze', 'game.lights', 'game.sudoku', 'game.guess', 'game.go'];
   ids.forEach(open);
   const before = engine.memory;
   for (let i = 0; i < 40; i++) ids.forEach(open);

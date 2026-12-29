@@ -1,31 +1,16 @@
 //! Five in a row against the computer, which thinks in the background.
 
-use super::grid::{Grid, disc, moved, ring};
-use super::roles;
+use super::grid::{Grid, moved, ring};
+use super::search::Search;
 use super::stage::{Tone, note, stage, toolbar};
-use super::{cells::tint, choice, icon_button, primary_button, segments, text_button};
+use super::{choice, icon_button, primary_button, segments, stones, text_button};
 use crate::theme::Palette;
-use algo_game::gomoku::{self, CELLS, Gomoku, LEVELS, SIDE, Thought};
-use algo_steps::Role as Mark;
+use algo_game::gomoku::{self, CELLS, DEFAULT_LEVEL, Gomoku, LEVELS, SIDE, Thought};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 const LARGEST_CELL: f32 = 46.;
 const STARS: [usize; 5] = [3 * SIDE + 3, 3 * SIDE + 11, 7 * SIDE + 7, 11 * SIDE + 3, 11 * SIDE + 11];
-
-/// Stops when it is dropped.
-struct Search {
-    stop: Arc<AtomicBool>,
-    _task: Task<()>,
-}
-
-impl Drop for Search {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
 
 pub struct GomokuPage {
     game: Gomoku,
@@ -48,7 +33,7 @@ impl GomokuPage {
         Self {
             game: Gomoku::default(),
             is_second: false,
-            level: 2,
+            level: DEFAULT_LEVEL,
             search: None,
             thought: None,
             thought_shown: false,
@@ -78,21 +63,15 @@ impl GomokuPage {
         self.search = None;
         self.thought = None;
         if !self.is_my_turn() && !self.game.is_over() {
-            let (game, level, stop) = (self.game.clone(), self.level, Arc::new(AtomicBool::new(false)));
-            let flag = stop.clone();
-            let work = cx.background_spawn(async move { gomoku::think(&game, level, super::fresh_seed(), &flag) });
-            let task = cx.spawn(async move |this, cx| {
-                let thought = work.await;
-                let _ = this.update(cx, |this, cx| {
-                    this.search = None;
-                    if let Some(thought) = &thought {
-                        this.game.play(thought.at);
-                    }
-                    this.thought = thought;
-                    cx.notify();
-                });
-            });
-            self.search = Some(Search { stop, _task: task });
+            let (game, level) = (self.game.clone(), self.level);
+            let work = move |stop: &_| gomoku::think(&game, level, super::fresh_seed(), stop);
+            self.search = Some(Search::start(cx, work, |this, thought: Option<Thought>, _| {
+                this.search = None;
+                if let Some(thought) = &thought {
+                    this.game.play(thought.at);
+                }
+                this.thought = thought;
+            }));
         }
         cx.notify();
     }
@@ -138,28 +117,18 @@ impl GomokuPage {
 
     fn paint(&mut self, bounds: Bounds<Pixels>, p: &Palette, window: &mut Window) {
         self.grid = Grid::fit(bounds, SIDE, SIDE, LARGEST_CELL);
-        let (grid, cell) = (self.grid, self.grid.cell);
-        let center = |at: usize| grid.place(at).center();
-        let board = Bounds::from_corners(grid.place(0).origin, grid.place(CELLS - 1).bottom_right());
-        window.paint_quad(fill(board, tint(p.surface, roles::color(Mark::Best, p.dark), 0.35)).corner_radii(px(6.)));
-        let length = px(cell * (SIDE - 1) as f32);
-        for i in 0..SIDE {
-            window.paint_quad(fill(Bounds::new(center(i * SIDE), size(length, px(1.))), p.muted));
-            window.paint_quad(fill(Bounds::new(center(i), size(px(1.), length)), p.muted));
-        }
-        STARS.iter().for_each(|at| window.paint_quad(disc(center(*at), (cell * 0.16).max(3.), p.muted)));
+        let grid = self.grid;
+        stones::board(&grid, SIDE, &STARS, p, window);
         if let Some(thought) = self.thought.as_ref().filter(|_| self.thought_shown) {
-            thought.considered.iter().filter(|at| **at != thought.at).for_each(|at| window.paint_quad(disc(center(*at), cell * 0.32, roles::color(Mark::Range, p.dark))));
+            thought.considered.iter().filter(|at| **at != thought.at).for_each(|at| stones::thought(&grid, *at, p, window));
         }
-        let ink = [roles::color(Mark::Black, false), roles::on(Mark::Black, false)];
         for (i, at) in self.game.moves().iter().enumerate() {
-            let place = Bounds::centered_at(center(*at), size(px(cell * 0.86), px(cell * 0.86)));
-            window.paint_quad(quad(place, px(cell * 0.43), ink[i % 2], px(1.), p.muted, BorderStyle::default()));
+            stones::stone(&grid, *at, i % 2, false, p, window);
             if self.game.line().contains(at) {
-                window.paint_quad(ring(place, cell * 0.43, (cell * 0.1).max(2.), roles::color(Mark::Done, p.dark)));
+                stones::winner(&grid, *at, p, window);
             }
             if i + 1 == self.game.moves().len() {
-                window.paint_quad(disc(center(*at), cell * 0.24, roles::color(Mark::Active, i % 2 == 0)));
+                stones::last(&grid, *at, i % 2, window);
             }
         }
         if self.cursor_shown {
@@ -240,6 +209,7 @@ impl Render for GomokuPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::Ordering;
     // `gpui_kit::*` has a macro of the same name.
     use std::prelude::v1::test;
 
@@ -263,7 +233,7 @@ mod tests {
         let stop = page.update(cx, |page, cx| {
             assert!(page.game.moves().len() == 1 && page.is_my_turn() && !page.can_undo());
             page.play(0, cx);
-            let stop = page.search.as_ref().unwrap().stop.clone();
+            let stop = page.search.as_ref().unwrap().flag();
             page.undo(cx);
             stop
         });

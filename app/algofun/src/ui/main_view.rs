@@ -2,6 +2,7 @@
 
 use super::calendar::CalendarPage;
 use super::fractal::FractalPage;
+use super::go::GoPage;
 use super::gomoku::GomokuPage;
 use super::graph::GraphPage;
 use super::guess::GuessPage;
@@ -14,6 +15,7 @@ use super::plane::PlanePage;
 use super::structure::StructurePage;
 use super::sudoku::SudokuPage;
 use super::trace::{MethodPage, SortPage};
+use super::xiangqi::XiangqiPage;
 use super::{KeyboardExt, Outline, TipExt, icon, icon_button};
 use crate::app::AlgoFun;
 use crate::platform;
@@ -85,6 +87,8 @@ enum Page {
     Sudoku(Entity<SudokuPage>),
     Guess(Entity<GuessPage>),
     Gomoku(Entity<GomokuPage>),
+    Go(Entity<GoPage>),
+    Xiangqi(Entity<XiangqiPage>),
     Life(Entity<LifePage>),
 }
 
@@ -236,6 +240,8 @@ impl MainView {
             "game.sudoku" => Page::Sudoku(cx.new(SudokuPage::new)),
             "game.guess" => Page::Guess(cx.new(GuessPage::new)),
             "game.gomoku" => Page::Gomoku(cx.new(GomokuPage::new)),
+            "game.go" => Page::Go(cx.new(GoPage::new)),
+            "game.xiangqi" => Page::Xiangqi(cx.new(XiangqiPage::new)),
             "game.life" => Page::Life(cx.new(LifePage::new)),
             _ if algo_classic::sort::ids().any(|sort| sort == id) => match &self.page {
                 Page::Sort(page) => {
@@ -298,6 +304,8 @@ impl MainView {
             Page::Sudoku(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
             Page::Guess(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
             Page::Gomoku(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
+            Page::Go(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
+            Page::Xiangqi(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
             Page::Life(page) => page.clone().update(cx, |page, cx| page.focus(window, cx)),
         }
     }
@@ -318,6 +326,8 @@ impl MainView {
             Page::Sudoku(page) => page.clone().into_any_element(),
             Page::Guess(page) => page.clone().into_any_element(),
             Page::Gomoku(page) => page.clone().into_any_element(),
+            Page::Go(page) => page.clone().into_any_element(),
+            Page::Xiangqi(page) => page.clone().into_any_element(),
             Page::Life(page) => page.clone().into_any_element(),
         }
     }

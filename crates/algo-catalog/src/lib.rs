@@ -107,7 +107,7 @@ mod tests {
             .chain(algo_graph::ALGORITHMS.iter().map(|a| a.id))
             .chain(algo_graph::plane::ALGORITHMS.iter().map(|a| a.id))
             .chain(algo_fractal::FRACTALS.iter().map(|f| f.id))
-            .chain(["game.calendar", "game.mines", "game.lights", "game.sudoku", "game.guess", "game.gomoku", "game.maze", "game.life"])
+            .chain(["game.calendar", "game.mines", "game.lights", "game.sudoku", "game.guess", "game.gomoku", "game.xiangqi", "game.go", "game.maze", "game.life"])
             .collect();
         let (a, b): (BTreeSet<&str>, BTreeSet<&str>) = (listed.iter().copied().collect(), known.iter().copied().collect());
         assert_eq!(a.symmetric_difference(&b).collect::<Vec<_>>(), Vec::<&&str>::new());

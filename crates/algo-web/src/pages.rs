@@ -47,9 +47,12 @@ pub enum Page {
     Life { patterns: Vec<&'static str> },
     Calendar,
     Lights { min_side: usize, max_side: usize },
-    Sudoku { levels: Vec<&'static str> },
+    /// `level` is the one to begin with.
+    Sudoku { levels: Vec<&'static str>, level: usize },
     Guess { max_turns: usize, codes: usize },
-    Gomoku { side: usize, levels: Vec<&'static str> },
+    Gomoku { side: usize, levels: Vec<&'static str>, level: usize },
+    Xiangqi { rows: usize, columns: usize, levels: Vec<&'static str>, level: usize },
+    Go { sides: Vec<usize>, komi: f32, levels: Vec<&'static str>, level: usize },
 }
 
 #[derive(Serialize)]
@@ -135,7 +138,7 @@ pub fn page(id: &str) -> Option<Page> {
             max_zoom: f.max_zoom(),
         });
     }
-    use algo_game::{gomoku, guess, life, lights, maze, mines, sudoku};
+    use algo_game::{go, gomoku, guess, life, lights, maze, mines, sudoku, xiangqi};
     match id {
         "game.maze" => Some(Page::Maze {
             shapes: maze::Shape::ALL.iter().map(|s| s.1).collect(),
@@ -148,9 +151,11 @@ pub fn page(id: &str) -> Option<Page> {
         "game.life" => Some(Page::Life { patterns: life::PATTERNS.iter().map(|p| p.label).collect() }),
         "game.calendar" => Some(Page::Calendar),
         "game.lights" => Some(Page::Lights { min_side: lights::MIN_SIDE, max_side: lights::MAX_SIDE }),
-        "game.sudoku" => Some(Page::Sudoku { levels: sudoku::LEVELS.iter().map(|l| l.0).collect() }),
+        "game.sudoku" => Some(Page::Sudoku { levels: sudoku::LEVELS.iter().map(|l| l.name).collect(), level: sudoku::DEFAULT_LEVEL }),
         "game.guess" => Some(Page::Guess { max_turns: guess::MAX_TURNS, codes: guess::count() }),
-        "game.gomoku" => Some(Page::Gomoku { side: gomoku::SIDE, levels: gomoku::LEVELS.iter().map(|l| l.0).collect() }),
+        "game.gomoku" => Some(Page::Gomoku { side: gomoku::SIDE, levels: gomoku::LEVELS.iter().map(|l| l.0).collect(), level: gomoku::DEFAULT_LEVEL }),
+        "game.xiangqi" => Some(Page::Xiangqi { rows: xiangqi::ROWS, columns: xiangqi::COLUMNS, levels: xiangqi::LEVELS.iter().map(|l| l.name).collect(), level: xiangqi::DEFAULT_LEVEL }),
+        "game.go" => Some(Page::Go { sides: go::SIDES.to_vec(), komi: go::KOMI, levels: go::LEVELS.iter().map(|l| l.0).collect(), level: go::DEFAULT_LEVEL }),
         _ => None,
     }
 }

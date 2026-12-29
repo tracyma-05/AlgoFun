@@ -22,7 +22,7 @@ the git history (`git log -- src/AlgoFun`).
 
 ## :sparkles: What is in it
 
-121 algorithms in 10 categories. The full list is in [docs/PLAN.md](docs/PLAN.md) (Chinese).
+123 algorithms in 10 categories. The full list is in [docs/PLAN.md](docs/PLAN.md) (Chinese).
 
 | Category | Count | Examples |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ the git history (`git log -- src/AlgoFun`).
 | Data structures | 20 | red–black tree, B+ tree, skip list, hash tables, segment tree, union–find |
 | Graphs and geometry | 15 | Dijkstra, Kruskal, strongly connected components, max flow, convex hull |
 | Fractals | 19 | Mandelbrot, Julia, Koch snowflake, Barnsley fern, Newton |
-| Games | 8 | calendar puzzle, Minesweeper, lights out, sudoku, bulls and cows, five in a row, maze, game of life |
+| Games | 10 | calendar puzzle, Minesweeper, lights out, sudoku, bulls and cows, five in a row, Chinese chess, Go, maze, game of life |
 
 ## :keyboard: Keys
 

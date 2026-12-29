@@ -1,4 +1,5 @@
 import { compiledModule } from './index.ts';
+import type { CallName, Calls } from './types.ts';
 import type { Result, Work } from './worker.ts';
 
 /** The work was given up before it was done. */
@@ -29,6 +30,13 @@ export class Background {
       };
       worker.postMessage(work);
     });
+  }
+
+  /** A call that takes too long for the page. */
+  async ask<K extends CallName>(call: K, input: Calls[K][0]): Promise<Calls[K][1]> {
+    const result = await this.run({ call, input } as Work);
+    if ('answer' in result) return result.answer as Calls[K][1];
+    throw new Error('error' in result ? result.error : 'There was no answer');
   }
 
   stop() {
